@@ -4,6 +4,7 @@ import '../core/dates.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'common.dart';
+import 'extra_pages.dart';
 import 'tabs.dart';
 
 /// APP-05 診察券（REQ-VET-005-AC02）
@@ -214,6 +215,13 @@ class PetDetailPage extends StatelessWidget {
               ]),
             ),
         ]),
+        WeightSection(petId: p.id),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.verified_outlined),
+          label: const Text('予防接種証明書を表示'),
+          onPressed: () => push(context, CertificatePage(petId: p.id)),
+        ),
+        const SizedBox(height: 12),
         Section(title: '来院の履歴', children: [
           if (vis.isEmpty) const Text('アプリ導入後の来院がここに並びます', style: TextStyle(color: Colors.black54)),
           for (final v in vis) ListTile(contentPadding: EdgeInsets.zero, title: Text('${jd(v.date)} ${v.menu}'), subtitle: Text('${v.detail} ${clinics[v.clinic]}')),
@@ -332,6 +340,9 @@ class MyResPage extends StatelessWidget {
                   child: const Text('取り消す'),
                 ),
                 OutlinedButton(onPressed: () => st.addToCalendar(r), child: const Text('カレンダーに追加')),
+                r.q['done'] == '1'
+                    ? OutlinedButton.icon(icon: const Icon(Icons.check, size: 16), onPressed: () => push(context, QuestionnairePage(resId: r.id)), label: const Text('問診票（送信済み）'))
+                    : FilledButton(style: FilledButton.styleFrom(backgroundColor: kAcc), onPressed: () => push(context, QuestionnairePage(resId: r.id)), child: const Text('問診票を入力')),
               ]),
             ],
           ]),

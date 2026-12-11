@@ -645,6 +645,10 @@ class AppStore extends ChangeNotifier {
       return;
     }
     r.status = '来院';
+    for (final c in s.checkins) {
+      if (c.owner == r.owner && c.date == today) c.status = '完了';
+    }
+    _addStamp(r.owner);
     final p = petOf(r.pet);
     if (r.menu == '予防' && p != null && r.detail.isNotEmpty && (s.cyc[p.sp]?.containsKey(r.detail) ?? false)) {
       final cyc = s.cyc[p.sp]![r.detail]!;
@@ -736,6 +740,127 @@ class AppStore extends ChangeNotifier {
     }
     _commit();
     toast('シナリオ$scの初期データに戻しました');
+  }
+
+  // ---------- 受付・順番待ち ----------
+  Checkin? get myCheckin {
+    for (final c in s.checkins) {
+      if (c.owner == s.session && c.date == today && c.status != '完了') return c;
+    }
+    return null;
+  }
+
+  int aheadOf(Checkin c) =>
+      s.checkins.where((x) => x.clinic == c.clinic && x.date == today && x.status == '待ち' && x.no < c.no).length;
+  bool inExam(String clinic) => s.checkins.any((x) => x.clinic == clinic && x.date == today && x.status == '診察中');
+  int waitMinutes(Checkin c) => (aheadOf(c) + (inExam(c.clinic) ? 1 : 0)) * 12;
+
+  /// 受付する（予約があればその内容、なければ当日受付）
+  String? checkIn({required String clinic, required String? pet, required String menu}) {
+    final o = me;
+    if (o == null) return 'ログインしてください';
+    if (myCheckin != null) return '本日は受付済みです';
+    if (isClosed(clinic, today)) return '本日は休診日です';
+    final nos = s.checkins.where((x) => x.clinic == clinic && x.date == today).map((x) => x.no);
+    final no = (nos.isEmpty ? 0 : nos.reduce(max)) + 1;
+    final c = Checkin(id: _id('ck'), owner: o.id, pet: pet, clinic: clinic, date: today, no: no, menu: menu);
+    s.checkins.add(c);
+    _ext('${clinics[clinic]}：${o.name} 様がアプリで受付（受付番号 $no）');
+    toast('受付しました。受付番号は $no 番です');
+    _commit();
+    return null;
+  }
+
+  void cancelCheckin() {
+    final c = myCheckin;
+    if (c == null) return;
+    s.checkins.remove(c);
+    _ext('受付番号 ${c.no} 番の受付を取り消し');
+    _commit();
+  }
+
+  /// 受付が次の方を呼び出す（パネル）
+  void evCallNext() {
+    final c0 = myCheckin;
+    final clinic = c0?.clinic ?? 'c1';
+    for (final x in s.checkins) {
+      if (x.clinic == clinic && x.date == today && x.status == '診察中') x.status = '完了';
+    }
+    final waiting = s.checkins.where((x) => x.clinic == clinic && x.date == today && x.status == '待ち').toList()
+      ..sort((a, b) => a.no.compareTo(b.no));
+    if (waiting.isEmpty) {
+      toast('待っている方はいません');
+      _commit();
+      return;
+    }
+    final next = waiting.first;
+    next.status = '診察中';
+    _ext('受付が ${next.no} 番（${ownerName(next.owner)} 様）を呼び出し');
+    if (next.owner == s.session) {
+      _notify(next.owner, title: '順番になりました', body: '受付番号 ${next.no} 番の方、診察室へお入りください。', kind: 'お知らせ');
+    } else if (c0 != null && c0.status == '待ち' && aheadOf(c0) == 0) {
+      _notify(c0.owner, title: 'まもなく順番です', body: '受付番号 ${c0.no} 番の方、次にお呼びします。院内でお待ちください。', kind: 'お知らせ');
+    }
+    _commit();
+  }
+
+  // ---------- Web問診票 ----------
+  void saveQuestionnaire(String resId, Map<String, String> q) {
+    final r = s.res.firstWhere((x) => x.id == resId);
+    r.q = {...q, 'done': '1'};
+    _ext('${ownerName(r.owner)} 様が ${jd(r.date)} ${r.time} の問診票を送信');
+    _commit();
+    toast('問診票を送信しました。受付で確認します');
+  }
+
+  // ---------- 体重 ----------
+  List<Weight> weightsOf(String pet) => s.weights.where((w) => w.pet == pet).toList()..sort((a, b) => a.date.compareTo(b.date));
+
+  String? addWeight(String pet, String date, String kgText) {
+    final kg = double.tryParse(kgText.replaceAll('kg', '').trim());
+    if (kg == null || kg <= 0 || kg > 120) return '体重は 0.1〜120 kg の数字で入力してください';
+    if (date.compareTo(today) > 0) return '未来の日付は入力できません';
+    s.weights.add(Weight(id: _id('wt'), pet: pet, date: date, kg: kg));
+    _commit();
+    return null;
+  }
+
+  void deleteWeight(String id) {
+    s.weights.removeWhere((w) => w.id == id);
+    _commit();
+  }
+
+  // ---------- スタンプ・クーポン ----------
+  List<Coupon> get myCoupons => s.coupons.where((c) => c.owner == s.session).toList().reversed.toList();
+
+  void _addStamp(String owner) {
+    final o = s.owners[owner];
+    if (o == null || !o.app) return;
+    o.stamps++;
+    if (o.stamps >= kStampGoal) {
+      o.stamps = 0;
+      s.coupons.add(Coupon(id: _id('cp'), owner: owner, title: 'トリミング500円引き', desc: 'スタンプが${kStampGoal}個たまりました。次回のトリミングで使えます。', until: addDays(today, 90), from: 'スタンプ'));
+      _notify(owner, title: 'スタンプがたまりました', body: 'クーポン「トリミング500円引き」をお届けしました。', kind: 'お知らせ');
+    }
+  }
+
+  void useCoupon(Coupon c) {
+    c.used = true;
+    _ext('クーポン「${c.title}」を使用（${ownerName(c.owner)} 様）');
+    _commit();
+    toast('クーポンを使用しました');
+  }
+
+  void evCoupon() {
+    var n = 0;
+    for (final o in s.owners.values.toList()) {
+      if (o.deleted || !o.app || !o.isMember('c1')) continue;
+      n++;
+      s.coupons.add(Coupon(id: _id('cp'), owner: o.id, title: 'ノミ・ダニ予防薬 10%オフ', desc: '春の予防キャンペーン。受付でこの画面を見せてください。', until: addDays(today, 30)));
+      _notify(o.id, title: '${clinics['c1']}｜クーポンが届きました', body: 'ノミ・ダニ予防薬 10%オフのクーポンをお届けしました。', kind: 'お知らせ');
+    }
+    _ext('病院がクーポンを配信（アプリ会員 $n名）');
+    _commit();
   }
 
   // ---------- フィードバック（REQ-025） ----------

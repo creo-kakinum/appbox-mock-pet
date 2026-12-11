@@ -21,6 +21,7 @@ AppState seed(String sc) {
       password: 'mock1234',
       phone: '090-0000-0001',
       app: true,
+      stamps: sc == 'A' ? 0 : 3,
       consentVer: sc == 'A' ? 0 : 1,
       notif: sc == 'A' ? 'unset' : 'granted',
       members: sc == 'A' ? [] : [mem('0012-3456', 40)],
@@ -81,6 +82,9 @@ AppState seed(String sc) {
       Tpl(id: 't2', name: '年末年始の休診', kind: 'お知らせ', body: '年末年始は休診します。お薬のご用意はお早めにどうぞ。', approved: false),
     ],
     fb: [],
+    checkins: [],
+    weights: [],
+    coupons: [],
   );
   var v = 0;
   void mk(String o, String pet, String date, String time, String menu, {String detail = '', String src = '電話'}) {
@@ -96,7 +100,22 @@ AppState seed(String sc) {
     mk('o-demo', 'p-mike', t, '17:00', '予防', detail: 'ノミ・ダニ予防', src: 'アプリ');
     s.notes.add(Note(id: 'n0', owner: 'o-demo', date: addDays(t, -40), title: clinics['c1']!, body: '会員登録ありがとうございます。予防の時期はアプリでお知らせします。', kind: 'お知らせ', read: true));
     s.session = 'o-demo';
+    s.coupons.add(Coupon(id: 'cp0', owner: 'o-demo', title: '爪切り無料', desc: 'アプリ会員登録の特典です。受付でこの画面を見せてください。', until: addDays(t, 30)));
   }
+  // 体重の記録（月1回）
+  final wk = {'p-komugi': [3.6, 3.7, 3.7, 3.8, 3.9, 3.8], 'p-mike': [4.6, 4.5, 4.5, 4.4, 4.4, 4.3], 'p-momo': [9.2, 9.4, 9.3, 9.5, 9.6, 9.6]};
+  var wn = 0;
+  wk.forEach((pet, list) {
+    for (var i = 0; i < list.length; i++) {
+      s.weights.add(Weight(id: 'wt${wn++}', pet: pet, date: addDays(t, -30 * (list.length - i)), kg: list[i]));
+    }
+  });
+  // 本日の受付（順番待ち）
+  s.checkins.addAll([
+    Checkin(id: 'ck1', owner: 'o-hanako', pet: 'p-pochi', clinic: 'c1', date: t, no: 1, menu: '予防', status: '診察中'),
+    Checkin(id: 'ck2', owner: 'o-ichiro', pet: 'p-leo', clinic: 'c1', date: t, no: 2, menu: '診療'),
+    Checkin(id: 'ck3', owner: 'o-sakura', pet: 'p-momo', clinic: 'c1', date: t, no: 3, menu: 'トリミング'),
+  ]);
   if (sc == 'C') {
     final d = addDays(t, 3);
     for (final tm in ['10:00', '10:30']) {

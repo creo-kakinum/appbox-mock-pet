@@ -4,6 +4,7 @@ import '../core/dates.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'ai_page.dart';
+import 'extra_pages.dart';
 import 'common.dart';
 import 'sub_pages.dart';
 
@@ -111,6 +112,7 @@ class HomeTab extends StatelessWidget {
     final ups = st.upcoming().take(3).toList();
     final pets = st.myPets;
     return ListView(padding: const EdgeInsets.all(16), children: [
+      const HomeMenu(),
       if (nr != null)
         Section(border: kAcc, children: [
           const Pill('次の予約', bg: kAcc, fg: Colors.white),
@@ -143,11 +145,6 @@ class HomeTab extends StatelessWidget {
         SizedBox(width: double.infinity, child: FilledButton.tonal(onPressed: () => st.setTab(2), child: const Text('予約する'))),
       ]),
       const AiCard(),
-      Row(children: [
-        Expanded(child: OutlinedButton(onPressed: () => push(context, const CardPage()), child: const Text('診察券を表示'))),
-        const SizedBox(width: 8),
-        Expanded(child: OutlinedButton(onPressed: () => push(context, const QrPage()), child: const Text('病院を追加'))),
-      ]),
     ]);
   }
 }

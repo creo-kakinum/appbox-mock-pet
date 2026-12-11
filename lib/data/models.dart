@@ -14,6 +14,12 @@ const List<String> kTimes = [
 ];
 const List<String> kMenus = ['診療', '予防', 'トリミング'];
 const String kHours = '9:00〜12:00／16:00〜19:00';
+const Map<String, String> clinicAddr = {
+  'c1': '東京都さくら区さくら1-2-3（模擬）',
+  'c2': '東京都さくら区駅前4-5-6（模擬）',
+  'c3': '東京都さくら区みなと7-8-9（模擬）',
+};
+const int kStampGoal = 5;
 
 String shortClinic(String id) => (clinics[id] ?? id).replaceFirst('さくら動物病院 ', '');
 
@@ -48,6 +54,7 @@ class Owner {
     this.notif = 'unset',
     this.deleteAt,
     this.deleted = false,
+    this.stamps = 0,
     List<Membership>? members,
   }) : members = members ?? [];
   final String id;
@@ -60,13 +67,14 @@ class Owner {
   String notif; // unset / granted / denied
   String? deleteAt;
   bool deleted;
+  int stamps;
   List<Membership> members;
 
   bool isMember(String c) => members.any((m) => m.clinic == c);
 
   Json toJson() => {
         'id': id, 'name': name, 'email': email, 'password': password, 'phone': phone, 'app': app,
-        'consentVer': consentVer, 'notif': notif, 'deleteAt': deleteAt, 'deleted': deleted,
+        'consentVer': consentVer, 'notif': notif, 'deleteAt': deleteAt, 'deleted': deleted, 'stamps': stamps,
         'members': members.map((e) => e.toJson()).toList(),
       };
   factory Owner.fromJson(Json j) => Owner(
@@ -80,6 +88,7 @@ class Owner {
         notif: (j['notif'] as String?) ?? 'unset',
         deleteAt: j['deleteAt'] as String?,
         deleted: (j['deleted'] as bool?) ?? false,
+        stamps: ((j['stamps'] as num?) ?? 0).toInt(),
         members: _list(j['members'], Membership.fromJson),
       );
 }
@@ -133,7 +142,8 @@ class Reservation {
     required this.clinic,
     this.status = '予約',
     this.src = 'アプリ',
-  });
+    Map<String, String>? q,
+  }) : q = q ?? {};
   final String id;
   final String owner;
   String? pet;
@@ -144,9 +154,12 @@ class Reservation {
   String clinic;
   String status; // 予約 / 来院 / 未来院 / 取消
   String src; // アプリ / 通知から / AI相談から / 予約サービス / 電話
+
+  /// Web問診票（来院前に飼い主が入力）
+  Map<String, String> q;
   Json toJson() => {
         'id': id, 'owner': owner, 'pet': pet, 'date': date, 'time': time,
-        'menu': menu, 'detail': detail, 'clinic': clinic, 'status': status, 'src': src,
+        'menu': menu, 'detail': detail, 'clinic': clinic, 'status': status, 'src': src, 'q': q,
       };
   factory Reservation.fromJson(Json j) => Reservation(
         id: j['id'] as String,
@@ -159,6 +172,7 @@ class Reservation {
         clinic: j['clinic'] as String,
         status: j['status'] as String,
         src: j['src'] as String,
+        q: j['q'] == null ? null : Map<String, String>.from(j['q'] as Map),
       );
 }
 
@@ -260,6 +274,62 @@ class FeedbackItem {
       hasShot: (j['hasShot'] as bool?) ?? false);
 }
 
+/// 来院の受付（順番待ち）
+class Checkin {
+  Checkin({required this.id, required this.owner, required this.pet, required this.clinic, required this.date, required this.no, required this.menu, this.status = '待ち'});
+  final String id;
+  final String owner;
+  final String? pet;
+  final String clinic;
+  final String date;
+  final int no;
+  final String menu;
+  String status; // 待ち / 診察中 / 完了
+  Json toJson() => {'id': id, 'owner': owner, 'pet': pet, 'clinic': clinic, 'date': date, 'no': no, 'menu': menu, 'status': status};
+  factory Checkin.fromJson(Json j) => Checkin(
+      id: j['id'] as String,
+      owner: j['owner'] as String,
+      pet: j['pet'] as String?,
+      clinic: j['clinic'] as String,
+      date: j['date'] as String,
+      no: (j['no'] as num).toInt(),
+      menu: j['menu'] as String,
+      status: j['status'] as String);
+}
+
+/// 体重の記録
+class Weight {
+  Weight({required this.id, required this.pet, required this.date, required this.kg});
+  final String id;
+  final String pet;
+  final String date;
+  final double kg;
+  Json toJson() => {'id': id, 'pet': pet, 'date': date, 'kg': kg};
+  factory Weight.fromJson(Json j) =>
+      Weight(id: j['id'] as String, pet: j['pet'] as String, date: j['date'] as String, kg: (j['kg'] as num).toDouble());
+}
+
+/// クーポン（APPBOX標準のクーポン機能を想定）
+class Coupon {
+  Coupon({required this.id, required this.owner, required this.title, required this.desc, required this.until, this.used = false, this.from = '病院'});
+  final String id;
+  final String owner;
+  final String title;
+  final String desc;
+  final String until;
+  final String from; // 病院 / スタンプ
+  bool used;
+  Json toJson() => {'id': id, 'owner': owner, 'title': title, 'desc': desc, 'until': until, 'used': used, 'from': from};
+  factory Coupon.fromJson(Json j) => Coupon(
+      id: j['id'] as String,
+      owner: j['owner'] as String,
+      title: j['title'] as String,
+      desc: j['desc'] as String,
+      until: j['until'] as String,
+      used: (j['used'] as bool?) ?? false,
+      from: (j['from'] as String?) ?? '病院');
+}
+
 /// アプリ全体の状態。モックではこの JSON を端末内に保存する。
 class AppState {
   AppState({
@@ -282,6 +352,9 @@ class AppState {
     required this.extlog,
     required this.tpls,
     required this.fb,
+    required this.checkins,
+    required this.weights,
+    required this.coupons,
   });
 
   String scenario;
@@ -307,9 +380,12 @@ class AppState {
   List<String> extlog;
   List<Tpl> tpls;
   List<FeedbackItem> fb;
+  List<Checkin> checkins;
+  List<Weight> weights;
+  List<Coupon> coupons;
 
   Json toJson() => {
-        'v': 2,
+        'v': 3,
         'scenario': scenario,
         'today': today,
         'termsVer': termsVer,
@@ -329,10 +405,13 @@ class AppState {
         'extlog': extlog,
         'tpls': tpls.map((e) => e.toJson()).toList(),
         'fb': fb.map((e) => e.toJson()).toList(),
+        'checkins': checkins.map((e) => e.toJson()).toList(),
+        'weights': weights.map((e) => e.toJson()).toList(),
+        'coupons': coupons.map((e) => e.toJson()).toList(),
       };
 
   factory AppState.fromJson(Json j) {
-    if (((j['v'] as num?) ?? 0).toInt() != 2) throw const FormatException('old version');
+    if (((j['v'] as num?) ?? 0).toInt() != 3) throw const FormatException('old version');
     return AppState(
       scenario: j['scenario'] as String,
       today: j['today'] as String,
@@ -353,6 +432,9 @@ class AppState {
       extlog: (j['extlog'] as List).map((e) => e as String).toList(),
       tpls: _list(j['tpls'], Tpl.fromJson),
       fb: _list(j['fb'], FeedbackItem.fromJson),
+      checkins: _list(j['checkins'], Checkin.fromJson),
+      weights: _list(j['weights'], Weight.fromJson),
+      coupons: _list(j['coupons'], Coupon.fromJson),
     );
   }
 }

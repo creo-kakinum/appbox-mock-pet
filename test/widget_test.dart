@@ -65,4 +65,40 @@ void main() {
     await r;
     expect(st.chat.any((m) => m.prop != null), isTrue);
   });
+
+  test('受付・順番待ち：受付すると番号が出て、呼び出しで順番が進む', () async {
+    final st = await _store();
+    st.s.checkins.removeWhere((c) => c.owner == 'o-demo');
+    expect(st.checkIn(clinic: 'c1', pet: 'p-komugi', menu: '診療'), isNull);
+    final c = st.myCheckin!;
+    expect(c.no, 4);
+    expect(st.aheadOf(c), 2);
+    st.evCallNext();
+    expect(st.aheadOf(c), 1);
+    st.evCallNext();
+    expect(st.myNotes.first.title, 'まもなく順番です');
+    st.evCallNext();
+    expect(st.myCheckin!.status, '診察中');
+    expect(st.myNotes.first.title, '順番になりました');
+  });
+
+  test('スタンプが5個でクーポンが届く', () async {
+    final st = await _store();
+    final before = st.myCoupons.length;
+    st.me!.stamps = 4;
+    st.evVisit();
+    expect(st.me!.stamps, 0);
+    expect(st.myCoupons.length, before + 1);
+  });
+
+  test('問診票と体重の記録', () async {
+    final st = await _store();
+    final r = st.myUpcomingRes().first;
+    st.saveQuestionnaire(r.id, {'condition': 'いつも通り'});
+    expect(st.s.res.firstWhere((x) => x.id == r.id).q['done'], '1');
+    expect(st.addWeight('p-komugi', st.today, 'abc'), isNotNull);
+    expect(st.addWeight('p-komugi', st.today, '4.0'), isNull);
+    expect(st.weightsOf('p-komugi').last.kg, 4.0);
+  });
 }
+
