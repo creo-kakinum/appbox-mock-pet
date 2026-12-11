@@ -53,7 +53,7 @@ jobs:
         run: flutter test
 
       - name: Android APK（モック版）
-        run: flutter build apk --release --dart-define=APP_ENV=mock
+        run: flutter build apk --release --dart-define=APP_ENV=mock || (echo '一時的な失敗に備えて再試行します' && sleep 30 && flutter build apk --release --dart-define=APP_ENV=mock)
 
       - name: Web / PWA（モック版）
         run: flutter build web --release --dart-define=APP_ENV=mock --base-href "/${{ github.event.repository.name }}/"
