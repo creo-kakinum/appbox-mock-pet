@@ -39,6 +39,18 @@ class WelcomePage extends StatelessWidget {
           const SizedBox(height: 28),
           if (st.pendingJoin != null)
             Notice(Text('受付のQRを読み取りました：${clinics[st.pendingJoin]}。会員登録またはログインすると、この病院の診察券が入ります。')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kAcc, minimumSize: const Size.fromHeight(48)),
+            onPressed: () => st.login('demo@example.com', 'mock1234'),
+            child: const Text('テスト用アカウントでログイン（検証 太郎）'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+            onPressed: () => st.login('sakura@example.com', 'mock1234'),
+            child: const Text('もう1人のアカウントでログイン（仮名 さくら）'),
+          ),
+          const SizedBox(height: 20),
           FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => st.setAuthView('signup'), child: const Text('はじめての方（会員登録）')),
           const SizedBox(height: 10),
           OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => st.setAuthView('login'), child: const Text('ログイン')),
@@ -56,11 +68,12 @@ class SignupPage extends StatefulWidget {
 }
 
 class _SignupPageState extends State<SignupPage> {
-  final name = TextEditingController();
-  final email = TextEditingController();
-  final pass = TextEditingController();
-  final pass2 = TextEditingController();
-  bool agree = false;
+  // モック：テスト用の値を入れておき、「登録する」を押すだけで進めるようにする
+  final name = TextEditingController(text: '模擬 一子');
+  final email = TextEditingController(text: 'tester${DateTime.now().millisecondsSinceEpoch % 100000}@example.com');
+  final pass = TextEditingController(text: 'mock1234');
+  final pass2 = TextEditingController(text: 'mock1234');
+  bool agree = true;
   List<String> er = [];
   @override
   void dispose() {
@@ -102,7 +115,7 @@ class _SignupPageState extends State<SignupPage> {
           child: const Text('登録する'),
         ),
         const SizedBox(height: 6),
-        const Text('検証用です。普段お使いのパスワードは使わないでください。', style: TextStyle(color: Colors.black54, fontSize: 13)),
+        const Text('テスト用の値を入力済みです。そのまま「登録する」を押せます。普段お使いのパスワードは使わないでください。', style: TextStyle(color: Colors.black54, fontSize: 13)),
       ]),
     );
   }
