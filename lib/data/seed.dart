@@ -1,0 +1,110 @@
+import '../core/dates.dart';
+import 'models.dart';
+
+/// 検証シナリオごとの初期データ（REQ-VET-026）。すべて架空の模擬データ。日付は今日を基準に作る。
+///  A：初めてアプリを使う（会員登録・同意・通知許可・QR）
+///  B：予防リマインドから予約
+///  C：満枠とキャンセル待ち
+AppState seed(String sc) {
+  final t = realToday();
+  final cyc = <String, Map<String, int>>{
+    '犬': {'狂犬病ワクチン': 365, '混合ワクチン': 365, 'フィラリア予防': 30, 'ノミ・ダニ予防': 30},
+    '猫': {'3種混合ワクチン': 365, 'ノミ・ダニ予防': 30},
+  };
+  Membership mem(String no, int daysAgo) => Membership(clinic: 'c1', no: no, at: addDays(t, -daysAgo));
+
+  final owners = <String, Owner>{
+    'o-demo': Owner(
+      id: 'o-demo',
+      name: '検証 太郎',
+      email: 'demo@example.com',
+      password: 'mock1234',
+      phone: '090-0000-0001',
+      app: true,
+      consentVer: sc == 'A' ? 0 : 1,
+      notif: sc == 'A' ? 'unset' : 'granted',
+      members: sc == 'A' ? [] : [mem('0012-3456', 40)],
+    ),
+    'o-sakura': Owner(
+        id: 'o-sakura', name: '仮名 さくら', email: 'sakura@example.com', password: 'mock1234', phone: '090-0000-0004',
+        app: true, consentVer: 1, notif: 'granted', members: [mem('0024-4037', 200)]),
+    'o-hanako': Owner(id: 'o-hanako', name: '模擬 花子', phone: '090-0000-0002', members: [mem('0025-4074', 300)]),
+    'o-ichiro': Owner(id: 'o-ichiro', name: '見本 一郎', phone: '090-0000-0003', members: [mem('0026-4111', 250)]),
+  };
+  final pets = [
+    Pet(id: 'p-komugi', owner: 'o-demo', name: 'こむぎ', sp: '犬', breed: 'トイ・プードル', birth: '2021-04-02'),
+    Pet(id: 'p-mike', owner: 'o-demo', name: 'ミケ', sp: '猫', breed: '雑種', birth: '2019-08-15'),
+    Pet(id: 'p-momo', owner: 'o-sakura', name: 'モモ', sp: '犬', breed: '柴', birth: '2020-06-10'),
+    Pet(id: 'p-pochi', owner: 'o-hanako', name: 'ポチ', sp: '犬', breed: 'ミックス', birth: '2018-03-03'),
+    Pet(id: 'p-leo', owner: 'o-ichiro', name: 'レオ', sp: '猫', breed: 'アメショー', birth: '2022-01-20'),
+  ];
+  var n = 0;
+  Rec r(String pet, String type, int inDays) {
+    final sp = pets.firstWhere((p) => p.id == pet).sp;
+    final next = addDays(t, inDays);
+    return Rec(id: 'r${n++}', pet: pet, type: type, date: addDays(next, -cyc[sp]![type]!), next: next, clinic: 'c1');
+  }
+
+  final s = AppState(
+    scenario: sc,
+    today: t,
+    termsVer: 1,
+    session: null,
+    owners: owners,
+    pets: pets,
+    recs: [
+      r('p-komugi', '混合ワクチン', 15),
+      r('p-komugi', '狂犬病ワクチン', 130),
+      r('p-komugi', 'フィラリア予防', 20),
+      r('p-mike', '3種混合ワクチン', 40),
+      r('p-mike', 'ノミ・ダニ予防', 9),
+      r('p-momo', '混合ワクチン', 4),
+      r('p-pochi', '混合ワクチン', 16),
+      r('p-leo', '3種混合ワクチン', 25),
+    ],
+    cyc: cyc,
+    notifyDays: [14, 3],
+    caps: {
+      'c1': {'診療': 2, '予防': 2, 'トリミング': 1},
+      'c2': {'診療': 2, '予防': 2, 'トリミング': 1},
+      'c3': {'診療': 2, '予防': 1, 'トリミング': 1},
+    },
+    closedWd: {'c1': [7], 'c2': [7, 3], 'c3': [7]},
+    closed: {'c1': [addDays(t, 19)], 'c2': [], 'c3': []},
+    res: [],
+    wait: [],
+    notes: [],
+    sent: {},
+    extlog: [],
+    tpls: [
+      Tpl(id: 't1', name: '予防リマインド（標準）', kind: 'リマインド', body: '{ペット名}ちゃんの{予防}の時期が近づいています（予定日 {予定日}）。アプリからご予約いただけます。', approved: true),
+      Tpl(id: 't2', name: '年末年始の休診', kind: 'お知らせ', body: '年末年始は休診します。お薬のご用意はお早めにどうぞ。', approved: false),
+    ],
+    fb: [],
+  );
+  var v = 0;
+  void mk(String o, String pet, String date, String time, String menu, {String detail = '', String src = '電話'}) {
+    s.res.add(Reservation(id: 'v${v++}', owner: o, pet: pet, date: date, time: time, menu: menu, detail: detail, clinic: 'c1', src: src));
+  }
+
+  mk('o-hanako', 'p-pochi', t, '09:30', '予防', detail: '混合ワクチン');
+  mk('o-ichiro', 'p-leo', t, '10:00', '診療');
+  mk('o-sakura', 'p-momo', t, '16:30', 'トリミング', src: 'アプリ');
+  mk('o-hanako', 'p-pochi', addDays(t, 2), '10:00', '診療');
+
+  if (sc != 'A') {
+    mk('o-demo', 'p-mike', t, '17:00', '予防', detail: 'ノミ・ダニ予防', src: 'アプリ');
+    s.notes.add(Note(id: 'n0', owner: 'o-demo', date: addDays(t, -40), title: clinics['c1']!, body: '会員登録ありがとうございます。予防の時期はアプリでお知らせします。', kind: 'お知らせ', read: true));
+    s.session = 'o-demo';
+  }
+  if (sc == 'C') {
+    final d = addDays(t, 3);
+    for (final tm in ['10:00', '10:30']) {
+      mk('o-hanako', 'p-pochi', d, tm, '予防', detail: '混合ワクチン');
+      mk('o-ichiro', 'p-leo', d, tm, '予防', detail: '3種混合ワクチン');
+    }
+    s.wait.add(WaitEntry(id: 'w0', owner: 'o-sakura', clinic: 'c1', date: d, time: '10:00', menu: '予防', at: '${addDays(t, -1)} 18:02'));
+  }
+  s.extlog.add('$t 検証データ（シナリオ$sc）を準備しました');
+  return s;
+}

@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>動物病院向け会員アプリ モック</title>
+<meta name="claude:search" content="動物病院向け会員アプリの動作モック。飼い主向けスマホアプリ（会員登録・診察券・ペット健康手帳・予防リマインド・予約・キャンセル待ち・お知らせ・AI相談）と、病院と本部向けの管理Web（多要素認証・権限・予約と来院・飼い主検索・予約枠・予防周期・通知テンプレートのAI下書きと承認・来院率レポートのAI要約・複数院管理・カルテCSV取り込み・操作ログ）、日付の経過や外部連携を起こすシナリオ操作パネルが、共有データで連動するプロトタイプ。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 町の動物病院の受付のように、やさしく確実。業務画面は整然と。
+   IDEA: 紙の診察券と予防カードが、スマホと受付PCの間で同じデータとして動く。
+   PICTURE: 実際に操作できるスマホ・管理Web・操作パネルそのもの。
+   COLOUR and TYPE: 深い青緑(病院)＋珊瑚色(予約・通知)、白地。M PLUS Rounded 1c＋Noto Sans JP。
+   LAYOUT: 広い画面は スマホ｜管理Web｜操作パネル の3列、狭い画面はタブ切替。 */
+:root{color-scheme:light dark;--bg:light-dark(#eef3f4,#0d1517);--card:light-dark(#fff,#162327);--ink:light-dark(#11272c,#e6f0f1);--mute:light-dark(#5b6f74,#93a8ad);--line:light-dark(#d6e1e3,#26393e);--pri:light-dark(#0b6e7f,#4cc0d1);--pri-ink:light-dark(#fff,#062126);--acc:light-dark(#e8603c,#ff8a66);--soft:light-dark(#e3f2f4,#183037);--warn:light-dark(#fff4d6,#3a3115);--bad:light-dark(#c23b2b,#ff7b6b);--ok:light-dark(#1d7f4e,#5fd39a);--ai:light-dark(#efeafd,#251f3b);--ai-ink:light-dark(#5b3fc4,#b9a6ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.rnd{font-family:"M PLUS Rounded 1c","Noto Sans JP",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.mockbar{position:sticky;top:0;z-index:50;background:var(--acc);color:#fff;font-weight:700;padding:6px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px}
+.mockbar b{font-size:14px}.mockbar .sp{flex:1}.mockbar .short{display:none}
+.mockbar .chip{background:rgba(0,0,0,.18);padding:2px 10px;border-radius:99px;white-space:nowrap}
+.tabs{display:none;gap:4px;padding:8px 10px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:31px;z-index:40}
+.tabs a{flex:1;text-align:center;padding:10px 4px;border-radius:10px;text-decoration:none;color:var(--ink);font-weight:700;font-size:14px}
+.tabs a.on{background:var(--pri);color:var(--pri-ink)}
+.wrap{display:grid;grid-template-columns:400px minmax(0,1fr) 320px;gap:18px;padding:18px;max-width:1720px;margin:0 auto;align-items:start}
+.col h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:700}
+@media(max-width:1300px){.wrap{grid-template-columns:400px minmax(0,1fr)}#colPanel{grid-column:1/-1}}
+@media(max-width:860px){.mockbar .long{display:none}.mockbar .short{display:inline;font-size:12px}.mockbar{padding:6px 12px}.tabs{display:flex}.wrap{display:block;padding:0}.col{display:none}.col.show{display:block}.col h2{display:none}#colPanel,#colAdmin{padding:12px}.fbbtn{bottom:78px!important;right:10px!important;min-height:38px!important;font-size:13px}}
+</style>
+<div class="mockbar" role="status"><b>モック版</b><span class="long">検証用です。実在の氏名・電話番号・普段使いのパスワードは入力しないでください。</span><span class="short">実在の個人情報は入力しないでください</span><span class="sp"></span><span class="chip" id="sync">モックデータ</span><span class="chip" id="clock"></span></div>
+<nav class="tabs" id="tabs"><a href="#app" data-tab="app">スマホアプリ</a><a href="#admin" data-tab="admin">管理Web</a><a href="#panel" data-tab="panel">シナリオ操作</a></nav>
+<div class="wrap">
+
+<style>
+.phone{width:390px;height:820px;margin:0 auto;border-radius:44px;background:#0c1416;padding:12px;box-shadow:0 30px 60px -30px rgba(0,40,50,.5),inset 0 0 0 2px #2a3a3e}
+.screen{position:relative;height:100%;border-radius:34px;overflow:hidden;background:var(--bg);display:flex;flex-direction:column}
+.sbar{height:34px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:12px;font-weight:700;background:var(--card)}
+@media(max-width:860px){.phone{width:100%;height:calc(100dvh - 88px);border-radius:0;padding:0;box-shadow:none;background:none}.screen{border-radius:0}.sbar{display:none}}
+.ahead{flex:none;background:var(--pri);color:var(--pri-ink);padding:10px 12px;display:flex;align-items:center;gap:8px}
+.ahead h3{margin:0;font-size:18px;flex:1;padding-left:4px}
+.ahead button{background:none;border:0;color:inherit;font-size:22px;min-width:40px;min-height:40px;border-radius:10px}
+.abody{flex:1;overflow-y:auto;padding:14px}
+.anav{flex:none;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line)}
+.anav button{background:none;border:0;padding:8px 0 10px;font-size:11px;color:var(--mute);display:grid;justify-items:center;gap:2px;position:relative}
+.anav button.on{color:var(--pri);font-weight:700}.anav svg{width:24px;height:24px}
+.badge{position:absolute;top:4px;left:55%;background:var(--acc);color:#fff;border-radius:99px;font-size:10px;padding:0 6px;font-weight:700}
+.push{position:absolute;left:10px;right:10px;top:40px;z-index:20;background:light-dark(rgba(255,255,255,.97),rgba(30,45,50,.97));border-radius:18px;padding:12px 14px;box-shadow:0 12px 30px -8px rgba(0,0,0,.35);display:flex;gap:10px;cursor:pointer;animation:drop .35s ease-out;border:0;text-align:left;width:auto}
+@keyframes drop{from{transform:translateY(-120%)}}
+.push .ic{width:38px;height:38px;border-radius:10px;background:var(--pri);flex:none;display:grid;place-items:center;color:#fff;font-weight:800}
+.c{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.c h4{margin:0 0 6px;font-size:15px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--pri);color:var(--pri-ink);font-weight:700;text-decoration:none}
+.btn.acc{background:var(--acc);color:#fff}.btn.ghost{background:var(--soft);color:var(--ink)}.btn.line{background:none;border:1px solid var(--line);color:var(--ink)}.btn.bad{background:none;border:1px solid var(--bad);color:var(--bad)}.btn.ai{background:var(--ai);color:var(--ai-ink)}
+.btn.w{width:100%}.btn.sm{min-height:34px;padding:0 10px;font-size:13px;border-radius:9px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.sp{flex:1}
+.mute{color:var(--mute);font-size:13px}
+.lbl{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
+.in{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);font-size:16px}
+textarea.in{min-height:96px;line-height:1.5}textarea.mono{font:13px/1.5 ui-monospace,monospace;min-height:150px}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;background:var(--soft);white-space:nowrap}
+.pill.acc{background:var(--acc);color:#fff}.pill.ok{background:var(--ok);color:#fff}.pill.bad{background:var(--bad);color:#fff}.pill.warn{background:var(--warn);color:var(--ink)}.pill.ai{background:var(--ai);color:var(--ai-ink)}
+.li{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.li:last-child{border:0}
+.li .t{flex:1}.li .t b{display:block}
+.due{font-family:"M PLUS Rounded 1c";font-weight:800;font-size:22px;color:var(--acc);white-space:nowrap}
+.pet{display:flex;gap:12px;align-items:center}
+.ava{width:52px;height:52px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:800;font-size:20px;color:#fff}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.slots button{min-height:42px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-weight:700;font-size:13px}
+.slots button.full{color:var(--mute);background:var(--bg);text-decoration:line-through}.slots button.sel{background:var(--acc);color:#fff;border-color:var(--acc)}
+.days{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.days button{flex:none;width:54px;min-height:58px;border-radius:12px;border:1px solid var(--line);background:var(--card);scroll-snap-align:start;font-size:12px;line-height:1.25}
+.days button b{display:block;font-size:17px}.days button.sel{background:var(--pri);color:var(--pri-ink)}.days button:disabled{opacity:.4}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px}
+.seg button{flex:1;border:0;background:none;min-height:38px;border-radius:9px;font-weight:700;font-size:13px}.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.card-id{border-radius:18px;padding:18px;color:#fff;background:linear-gradient(135deg,#0b6e7f,#0f4b57);box-shadow:0 14px 30px -18px #0b6e7f;margin-bottom:14px}
+.card-id .no{font:800 24px "M PLUS Rounded 1c";letter-spacing:.06em}
+.bc{background:#fff;border-radius:10px;padding:8px;margin-top:12px;text-align:center}.bc svg{width:100%;height:auto;max-height:90px}
+.empty{text-align:center;color:var(--mute);padding:28px 10px}
+.hero{border-radius:18px;padding:16px;background:var(--soft);margin-bottom:12px}
+.sheet{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}
+.sheet>div{background:var(--card);width:100%;border-radius:22px 22px 0 0;padding:18px;max-height:88%;overflow:auto}
+.osd{position:absolute;inset:0;z-index:31;background:rgba(0,0,0,.35);display:grid;place-items:center;padding:30px}
+.osd>div{background:light-dark(#f2f2f2,#2c2c2e);border-radius:16px;text-align:center;width:270px;overflow:hidden}
+.osd p{margin:0;padding:16px 14px;font-size:14px}.osd .bb{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.osd .bb button{border:0;background:none;padding:12px;color:#0a84ff;font-weight:600}.osd .bb button+button{border-left:1px solid var(--line)}
+.chat{display:flex;flex-direction:column;gap:10px}
+.msg{max-width:86%;padding:10px 12px;border-radius:16px;white-space:pre-wrap;font-size:14px}
+.msg.u{align-self:flex-end;background:var(--pri);color:var(--pri-ink);border-bottom-right-radius:4px}
+.msg.a{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.a.think{color:var(--mute)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:4px 0}.chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;font-size:13px}
+.compose{flex:none;display:flex;gap:6px;padding:8px;background:var(--card);border-top:1px solid var(--line)}
+.compose textarea{flex:1;min-height:44px;max-height:110px;resize:none;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:16px;background:var(--bg)}
+.qrbox{width:200px;height:200px;margin:6px auto 12px;border:4px solid var(--acc);border-radius:18px;display:grid;place-items:center;position:relative;overflow:hidden;background:linear-gradient(135deg,#1d2b2f,#33474c);color:#fff;font-weight:700}.qrbox::before,.qrbox::after{content:"";position:absolute}.qrbox.on::after{left:0;right:0;height:3px;background:var(--acc);box-shadow:0 0 12px var(--acc);animation:scan 1.2s infinite alternate}.qrbox.on::before{inset:38px;border:2px dashed rgba(255,255,255,.6);border-radius:8px}@keyframes scan{from{top:8%}to{top:92%}}
+.prop{border:2px solid var(--acc);border-radius:14px;padding:12px;background:var(--card);align-self:stretch}
+</style>
+<section class="col" id="colApp"><h2>飼い主向けスマホアプリ（Flutterアプリと同じ画面構成）</h2>
+<div class="phone"><div class="screen" id="screen"></div></div></section>
+
+<style>
+.adm{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-height:820px;display:flex;flex-direction:column}
+.atop{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.atop h3{margin:0;font-size:17px;color:var(--pri)}
+.amain{display:grid;grid-template-columns:190px minmax(0,1fr);flex:1}
+.aside{border-right:1px solid var(--line);padding:10px 8px;background:var(--bg)}
+.aside button{display:flex;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:9px;font-size:14px;gap:6px;align-items:center}
+.aside button.on{background:var(--pri);color:var(--pri-ink);font-weight:700}.aside button.lock{color:var(--mute)}
+.acont{padding:18px 20px;overflow-x:auto}
+.acont h3{margin:0 0 4px;font-size:21px}
+.sid{font:12px ui-monospace,monospace;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:700}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.alert{border-radius:12px;padding:10px 14px;margin:10px 0;background:var(--warn);font-size:14px}
+.alert.bad{background:light-dark(#fde5e1,#3b1a16)}.alert.ok{background:light-dark(#e2f5ea,#123323)}
+.aibox{border-radius:12px;padding:12px 14px;margin:10px 0;background:var(--ai);font-size:14px;white-space:pre-wrap}
+.aibox .h{font-weight:700;color:var(--ai-ink);margin-bottom:4px;white-space:normal}
+.bars .r{display:grid;grid-template-columns:130px minmax(0,1fr) 120px;gap:10px;align-items:center;padding:7px 0}
+.bars .tr{position:relative;height:24px;background:var(--bg);border-radius:6px}
+.bars .cur{position:absolute;left:0;top:0;bottom:0;background:var(--pri);border-radius:6px}
+.bars .prev{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--acc)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.kpi{background:var(--bg);border-radius:12px;padding:12px}.kpi b{font:800 26px "M PLUS Rounded 1c";display:block}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.login{max-width:400px;margin:50px auto;padding:0 16px}
+.qrw{background:#fff;border-radius:12px;padding:10px;width:200px}.qrw svg{width:100%;height:auto;display:block}
+.otp{font:800 26px ui-monospace,monospace;letter-spacing:.15em}
+@media(max-width:860px){.adm{min-height:0}.amain{display:block}.aside{display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.aside button{flex:none;width:auto}.acont{padding:14px}.bars .r{grid-template-columns:90px minmax(0,1fr)}.bars .r .v{grid-column:2}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+</style>
+<section class="col" id="colAdmin"><h2>病院・本部向け管理Webアプリ</h2><div class="adm" id="adm"></div></section>
+
+<style>
+.pnl{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.pnl h4{margin:16px 0 6px;font-size:14px}.pnl h4:first-child{margin-top:0}
+.pnl .btn{margin:3px 0}
+.big{font:800 30px "M PLUS Rounded 1c";color:var(--pri)}
+.log{max-height:240px;overflow:auto;font-size:12px;background:var(--bg);border-radius:10px;padding:8px}
+.log div{padding:3px 0;border-bottom:1px dashed var(--line)}
+.acct td{font-size:12px;padding:5px 4px}.acct td:first-child{white-space:nowrap}
+.fbbtn{position:fixed;right:16px;bottom:16px;z-index:60;border-radius:99px;box-shadow:0 8px 20px -6px rgba(0,0,0,.4)}
+.modal{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px}
+.modal>div{background:var(--card);border-radius:18px;padding:18px;width:min(460px,100%);max-height:90vh;overflow:auto}
+.modal img{max-width:100%;border:1px solid var(--line);border-radius:8px}
+.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:80;background:#11272c;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90vw}
+</style>
+<section class="col" id="colPanel"><h2>シナリオ操作パネル（モック専用・本番ビルドには含めない）</h2><div class="pnl" id="pnl"></div></section>
+</div>
+<button class="btn acc fbbtn" id="fbBtn">指摘を送る</button>
+<div id="modalRoot"></div>
+<p class="mute" style="text-align:center;padding:8px 16px 70px">病院名・飼い主・ペット・電話番号・数値はすべて架空の模擬データです。</p>
+
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/jsbarcode.js"></script>
+<script>
+{
+// =====================================================================
+// 共通
+// =====================================================================
+const APP_URL='https://claude.ai/artifact/Vhaorg7vA6iYMvTaJ2H2Bk';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const add=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return fd(d)};
+const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const WD='日月火水木金土';
+const jd=s=>{const d=pd(s);return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`};
+const hm=()=>new Date().toTimeString().slice(0,5);
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const realToday=()=>fd(new Date());
+const TIMES=['09:00','09:30','10:00','10:30','11:00','11:30','16:00','16:30','17:00','17:30','18:00','18:30'];
+const MENUS=['診療','予防','トリミング'];
+const CL={c1:'さくら動物病院 本院',c2:'さくら動物病院 駅前院',c3:'さくら動物病院 みなと院'};
+const CODE={c1:'SKR-1001',c2:'SKR-1002',c3:'SKR-1003'};
+const TEL={c1:'03-0000-0001',c2:'03-0000-0002',c3:'03-0000-0003'};
+const sc=c=>CL[c].replace('さくら動物病院 ','');
+const ROLES={'受付スタッフ':['today','owners','slots','csv','news','tpl','qr'],'院長・獣医師':['today','owners','slots','schedule','tpl','news','report','csv','qr'],'本部担当':['report','chain','tpl','news','schedule'],'システム管理者':['users','logs']};
+const MENU_ADM=[['today','予約・来院','ADM-03'],['owners','飼い主・ペット','ADM-04'],['slots','予約枠・休診日','ADM-05'],['schedule','予防スケジュール','ADM-06'],['tpl','通知テンプレート','ADM-07'],['news','お知らせ配信','ADM-08'],['report','来院率レポート','ADM-09'],['chain','複数院管理','ADM-10'],['csv','カルテCSV取り込み','ADM-11'],['qr','会員登録QR','ADM-12'],['users','利用者・権限','ADM-13'],['logs','操作ログ','ADM-14']];
+const COLORS=['#e8603c','#0b6e7f','#8a5bd6','#c79a1b'];
+const toast=m=>{const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.append(d);setTimeout(()=>d.remove(),3000)};
+const $=id=>document.getElementById(id);
+
+// ---------- 暗号（パスワード・ワンタイムパスワード） ----------
+const te=new TextEncoder();
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function hashPw(pw){return String(pw)}
+const B32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function b32dec(s){let bits='';for(const c of s.toUpperCase()){const v=B32.indexOf(c);if(v>=0)bits+=v.toString(2).padStart(5,'0')}const o=new Uint8Array(bits.length>>3);for(let i=0;i<o.length;i++)o[i]=parseInt(bits.slice(i*8,i*8+8),2);return o}
+function b32rand(){const a=crypto.getRandomValues(new Uint8Array(20));let bits='';a.forEach(x=>bits+=x.toString(2).padStart(8,'0'));let s='';for(let i=0;i+5<=bits.length;i+=5)s+=B32[parseInt(bits.slice(i,i+5),2)];return s}
+async function totp(secret,step=0){const key=await crypto.subtle.importKey('raw',b32dec(secret),{name:'HMAC',hash:'SHA-1'},false,['sign']);const ctr=Math.floor(Date.now()/30000)+step;const buf=new ArrayBuffer(8);const dv=new DataView(buf);dv.setUint32(0,Math.floor(ctr/2**32));dv.setUint32(4,ctr>>>0);const h=new Uint8Array(await crypto.subtle.sign('HMAC',key,buf));const o=h[19]&15;return String(((h[o]&127)<<24|h[o+1]<<16|h[o+2]<<8|h[o+3])%1e6).padStart(6,'0')}
+async function totpOk(_s,code){return String(code).replace(/\D/g,'')===UI.otp}
+
+// ---------- QR・バーコード ----------
+function qrSvg(text){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){return '<p class="mute">QRを作れませんでした</p>'}}
+function drawBarcodes(root){root.querySelectorAll('svg[data-bc]').forEach(s=>{try{JsBarcode(s,s.dataset.bc,{format:'CODE128',height:60,margin:0,fontSize:14,displayValue:true})}catch(e){}})}
+let jsQRp=null;const loadJsQR=()=>jsQRp||(jsQRp=new Promise((ok,ng)=>{const s=document.createElement('script');s.src='vendor/jsqr.js';s.onload=()=>ok(window.jsQR);s.onerror=ng;document.head.append(s)}));
+async function decodeQR(file){const jsQR=await loadJsQR();const bmp=await createImageBitmap(file);const sc=Math.min(1,1400/Math.max(bmp.width,bmp.height));const cv=document.createElement('canvas');cv.width=Math.round(bmp.width*sc);cv.height=Math.round(bmp.height*sc);const cx=cv.getContext('2d');cx.drawImage(bmp,0,0,cv.width,cv.height);const im=cx.getImageData(0,0,cv.width,cv.height);const r=jsQR(im.data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});return r?.data||null}
+
+// =====================================================================
+// データ（共有データベース。使えない表示ではこのブラウザ内に保存）
+// =====================================================================
+const COLS=['owners','pets','recs','res','wait','notes','tpls','logs','fb','staff','news','ext','sent'];
+const LK='vetmock.v2';
+let S={cfg:null};COLS.forEach(c=>S[c]={});
+const B={db:null,loaded:false,mode:'local',sample:null,downloads:null,tools:false};
+const L=c=>Object.values(S[c]);
+const clone=o=>JSON.parse(JSON.stringify(o));
+function localLoad(){try{const j=JSON.parse(localStorage.getItem(LK)||'null');if(j&&j.cfg){S=j;COLS.forEach(c=>S[c]=S[c]||{})}}catch(e){}}
+function localSave(){if(B.db)return;try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}}
+function wfail(e){console.warn(e)}
+function put(c,o){S[c][o.id]=o;sched();if(B.db)B.db.doc(c+'/'+o.id).set(clone(o)).catch(wfail);else localSave()}
+function del(c,id){delete S[c][id];sched();if(B.db)B.db.doc(c+'/'+id).delete().catch(wfail);else localSave()}
+function putCfg(p){S.cfg={...S.cfg,...p,id:'main'};sched();if(B.db)B.db.doc('cfg/main').set(clone(S.cfg)).catch(wfail);else localSave()}
+addEventListener('storage',e=>{if(e.key===LK&&!B.db){localLoad();sched()}});
+
+// 端末ごとのログイン状態（本物のアプリと同じく、この端末だけに保持）
+const SK='vetmock.sess.v2';
+let sess={owner:null,staff:null,mfa:false};
+try{sess={...sess,...JSON.parse(localStorage.getItem(SK)||'{}')}}catch(e){}
+const saveSess=()=>{try{localStorage.setItem(SK,JSON.stringify(sess))}catch(e){}};
+
+const today=()=>S.cfg?.today||realToday();
+const me=()=>{const o=S.owners[sess.owner];return o&&!o.deleted?o:null};
+const staff=()=>S.staff[sess.staff]||null;
+const petOf=id=>S.pets[id];
+const petsOf=o=>L('pets').filter(p=>p.owner===o).sort((a,b)=>a.id<b.id?-1:1);
+const isMember=(o,c)=>!!S.owners[o]?.members?.some(m=>m.clinic===c);
+const isClosed=(c,d)=>(S.cfg.closed[c]||[]).includes(d)||(S.cfg.closedWd[c]||[]).includes(pd(d).getDay());
+const capOf=(c,m)=>S.cfg.caps[c]?.[m]??0;
+const used=(c,d,t,m,ex)=>L('res').filter(r=>r.clinic===c&&r.date===d&&r.time===t&&r.menu===m&&r.status!=='取消'&&r.id!==ex).length;
+const full=(c,d,t,m,ex)=>used(c,d,t,m,ex)>=capOf(c,m);
+function ext(msg){const id=uid('x');put('ext',{id,ts:Date.now(),d:today(),msg})}
+function alog(action,target,before,after){const s=staff();put('logs',{id:uid('l'),ts:Date.now(),at:`${today()} ${hm()}`,user:s?`${s.name}（${s.role}）`:'システム',action,target,before:String(before??''),after:String(after??'')})}
+
+// ---------- 通知（REQ-002/007/010） ----------
+function notify(ownerId,n){
+  const o=S.owners[ownerId];if(!o||o.deleted)return;
+  if(!o.app){ext(`${o.name} 様はアプリ未登録のため、電話（${o.phone||'番号未登録'}）での連絡リストに追加：${n.title}`);return}
+  put('notes',{id:uid('n'),owner:ownerId,date:today(),ts:Date.now(),read:false,link:null,...n});
+  ext(`→ ${o.name} 様へ通知：${n.title}`);
+}
+const tplFor=(c,kind)=>L('tpls').find(t=>t.kind===kind&&t.status==='承認済'&&t.clinics?.[c]==='採用');
+const fill=(b,o)=>b.replace(/\{(.+?)\}/g,(m,k)=>o[k]??m);
+
+// ---------- 定期処理：予防リマインド・予約前日・削除の実行 ----------
+function runJobs(from,to){
+  for(const r of L('recs')){const p=petOf(r.pet);if(!p)continue;
+    for(const d of S.cfg.notifyDays){const trig=add(r.next,-d);const k=`${r.id}_${r.next}_${d}`;
+      if(trig>from&&trig<=to&&!S.sent[k]){put('sent',{id:k});
+        if(!isMember(p.owner,r.clinic))continue;
+        const t=tplFor(r.clinic,'リマインド');
+        if(!t){ext(`${CL[r.clinic]}：承認済みのリマインドテンプレートがないため ${p.name} の通知を保留`);continue}
+        notify(p.owner,{title:`${CL[r.clinic]}｜予防のお知らせ（${d}日前）`,body:fill(t.body,{'ペット名':p.name,'予防':r.type,'予定日':jd(r.next)}),kind:'リマインド',link:{clinic:r.clinic,menu:'予防',pet:p.id,detail:r.type,date:r.next}})}}}
+  for(const r of L('res')){if(r.status!=='予約')continue;const trig=add(r.date,-1);const k=`pre_${r.id}`;
+    if(trig>from&&trig<=to&&!S.sent[k]){put('sent',{id:k});notify(r.owner,{title:`明日はご予約の日です`,body:`${CL[r.clinic]} ${jd(r.date)} ${r.time} ${r.menu}${r.detail?'（'+r.detail+'）':''}。変更・取消はアプリからできます。`,kind:'予約'})}}
+  for(const o of L('owners'))if(o.deleteAt&&to>=o.deleteAt&&!o.deleted){
+    L('pets').filter(p=>p.owner===o.id).forEach(p=>{L('recs').filter(r=>r.pet===p.id).forEach(r=>del('recs',r.id));del('pets',p.id)});
+    L('res').filter(r=>r.owner===o.id).forEach(r=>del('res',r.id));L('wait').filter(w=>w.owner===o.id).forEach(w=>del('wait',w.id));L('notes').filter(n=>n.owner===o.id).forEach(n=>del('notes',n.id));
+    put('owners',{id:o.id,deleted:true,name:'（削除済み）',members:[]});ext(`アカウント削除を完了し、登録メール宛に完了通知を送信（${o.email?o.email.replace(/^(.).*@/,'$1***@'):''}）`)}
+}
+function advance(n){const from=today(),to=add(from,n);runJobs(from,to);putCfg({today:to});toast(`日付を ${jd(to)} に進めました`)}
+
+function releaseSlot(r,by){
+  const ws=L('wait').filter(w=>w.clinic===r.clinic&&w.date===r.date&&w.time===r.time&&w.menu===r.menu).sort((a,b)=>a.ts-b.ts);
+  ws.forEach((w,i)=>notify(w.owner,{title:`空きが出ました（${i+1}番目のご案内）`,body:`${CL[w.clinic]} ${jd(w.date)} ${w.time} ${w.menu} に空きが出ました。先着順で予約できます。`,kind:'キャンセル待ち',link:{clinic:w.clinic,menu:w.menu,date:w.date,time:w.time}}));
+  if(ws.length)ext(`キャンセル待ち ${ws.length}名へ登録順に通知（${by}）`);
+}
+
+// =====================================================================
+// 検証データ（REQ-026）
+// =====================================================================
+async function seedStaff(){
+  const list=[['s-uke','uketsuke@sakura.example','受付 花田','受付スタッフ','c1'],['s-eki','ekimae@sakura.example','受付 森','受付スタッフ','c2'],['s-dr','incho@sakura.example','院長 桜井','院長・獣医師','c1'],['s-hq','honbu@sakura.example','本部 青木','本部担当','all'],['s-sys','sysadmin@sakura.example','管理者 黒田','システム管理者','all']];
+  for(const [id,email,name,role,clinic] of list){if(S.staff[id])continue;const salt=uid('');put('staff',{id,email,name,role,clinic,salt,pw:await hashPw('admin1234',salt),mfa:null,fails:0,lockUntil:0})}
+}
+async function seed(scn){
+  const t=realToday();
+  for(const c of COLS)if(!['staff','fb'].includes(c))for(const id of Object.keys(S[c]))del(c,id);
+  await seedStaff();for(const s of L('staff'))if(s.fails||s.lockUntil)put('staff',{...s,fails:0,lockUntil:0});
+  putCfg({today:t,termsVer:1,scenario:scn,cyc:{'犬':{'狂犬病ワクチン':365,'混合ワクチン':365,'フィラリア予防':30,'ノミ・ダニ予防':30},'猫':{'3種混合ワクチン':365,'ノミ・ダニ予防':30}},notifyDays:[14,3],caps:{c1:{'診療':2,'予防':2,'トリミング':1},c2:{'診療':2,'予防':2,'トリミング':1},c3:{'診療':2,'予防':1,'トリミング':1}},closedWd:{c1:[0],c2:[0,3],c3:[0]},closed:{c1:[add(t,19)],c2:[],c3:[]},hours:'9:00〜12:00／16:00〜19:00'});
+  const salt=uid('');const pw=await hashPw('mock1234',salt);
+  const O=(id,name,extra)=>put('owners',{id,name,email:'',phone:'',app:false,consentVer:0,notif:'unset',deleteAt:null,deleted:false,members:[{clinic:'c1',no:'00'+(20+COLORS.length+Object.keys(S.owners).length)+'-'+(4000+Object.keys(S.owners).length*37),at:add(t,-200)}],...extra});
+  O('o-demo','検証 太郎',{email:'demo@example.com',salt,pw,app:true,phone:'090-0000-0001',consentVer:scn==='A'?0:1,notif:scn==='A'?'unset':'granted',members:scn==='A'?[]:[{clinic:'c1',no:'0012-3456',at:add(t,-40)}]});
+  O('o-sakura','仮名 さくら',{email:'sakura@example.com',salt,pw,app:true,phone:'090-0000-0004',consentVer:1,notif:'granted'});
+  O('o-hanako','模擬 花子',{phone:'090-0000-0002'});O('o-ichiro','見本 一郎',{phone:'090-0000-0003'});
+  const P=(id,owner,name,sp,breed,birth)=>put('pets',{id,owner,name,sp,breed,birth});
+  P('p-komugi','o-demo','こむぎ','犬','トイ・プードル','2021-04-02');P('p-mike','o-demo','ミケ','猫','雑種','2019-08-15');P('p-momo','o-sakura','モモ','犬','柴','2020-06-10');P('p-pochi','o-hanako','ポチ','犬','ミックス','2018-03-03');P('p-leo','o-ichiro','レオ','猫','アメショー','2022-01-20');
+  const cy=S.cfg.cyc;const R=(pet,type,next,clinic='c1')=>{const sp=petOf(pet).sp;put('recs',{id:uid('r'),pet,type,date:add(next,-cy[sp][type]),next,clinic})};
+  R('p-komugi','混合ワクチン',add(t,15));R('p-komugi','狂犬病ワクチン',add(t,130));R('p-komugi','フィラリア予防',add(t,20));R('p-mike','3種混合ワクチン',add(t,40));R('p-mike','ノミ・ダニ予防',add(t,9));
+  R('p-momo','混合ワクチン',add(t,4));R('p-pochi','混合ワクチン',add(t,16));R('p-leo','3種混合ワクチン',add(t,25));
+  const V=(owner,pet,date,time,menu,detail='',src='アプリ')=>put('res',{id:uid('v'),owner,pet,date,time,menu,detail,clinic:'c1',status:'予約',src,ts:Date.now()});
+  V('o-hanako','p-pochi',t,'09:30','予防','混合ワクチン','電話');V('o-ichiro','p-leo',t,'10:00','診療','','電話');V('o-sakura','p-momo',t,'16:30','トリミング');V('o-hanako','p-pochi',add(t,2),'10:00','診療','','電話');
+  if(scn!=='A'){V('o-demo','p-mike',t,'17:00','予防','ノミ・ダニ予防');put('notes',{id:uid('n'),owner:'o-demo',date:add(t,-40),ts:Date.now()-864e5*40,title:CL.c1,body:'会員登録ありがとうございます。予防の時期はアプリでお知らせします。',kind:'お知らせ',read:true,link:null})}
+  if(scn==='C'){const d=add(t,3);for(const tm of ['10:00','10:30']){V('o-hanako','p-pochi',d,tm,'予防','混合ワクチン','電話');V('o-ichiro','p-leo',d,tm,'予防','3種混合ワクチン','電話')}put('wait',{id:uid('w'),owner:'o-sakura',clinic:'c1',date:d,time:'10:00',menu:'予防',ts:Date.now()-36e5,at:`${add(t,-1)} 18:02`});UI.rv={clinic:'c1',menu:'予防',pet:'p-komugi',date:d,detail:'混合ワクチン'};UI.app='reserve'}
+  put('tpls',{id:'t1',name:'予防リマインド（標準）',kind:'リマインド',body:'{ペット名}ちゃんの{予防}の時期が近づいています（予定日 {予定日}）。アプリからご予約いただけます。',status:'承認済',approver:'院長 桜井',clinics:{c1:'採用',c2:'採用',c3:'採用'},from:'本部'});
+  put('tpls',{id:'t2',name:'年末年始の休診',kind:'お知らせ',body:'年末年始は休診します。お薬のご用意はお早めにどうぞ。',status:'承認待ち',approver:'',clinics:{c1:'採用'},from:'c1'});
+  ext(`検証データ（シナリオ${scn}）を準備しました`);
+  if(scn==='D'){UI.adm='report'}
+}
+
+// =====================================================================
+// 画面の状態（この端末だけ）
+// =====================================================================
+const UI={app:'home',auth:'welcome',adm:'today',petSel:null,rv:{},reportPrev:true,admDate:null,ownerQ:'',ownerSel:null,pendingJoin:null,sheet:'',osd:false,push:null,seen:null,chat:[],chatBusy:false,proposal:null,ai:{},csvOut:''};
+const FORM={};const fv=(k,d='')=>FORM[k]??d;
+document.addEventListener('input',e=>{if(e.target.dataset.k)FORM[e.target.dataset.k]=e.target.type==='checkbox'?e.target.checked:e.target.value});
+document.addEventListener('change',e=>{if(e.target.dataset.k)FORM[e.target.dataset.k]=e.target.type==='checkbox'?e.target.checked:e.target.value});
+const clr=(...ks)=>ks.forEach(k=>delete FORM[k]);
+
+// 新しい通知の検知（アプリを開いているときのバナーとシステム通知）
+function checkIncoming(){const o=me();if(!o)return;const mine=L('notes').filter(n=>n.owner===o.id);
+  if(!UI.seen){UI.seen=new Set(mine.map(n=>n.id));return}
+  for(const n of mine.sort((a,b)=>a.ts-b.ts))if(!UI.seen.has(n.id)){UI.seen.add(n.id);
+    if(o.notif==='granted'){UI.push=n;clearTimeout(UI.pt);UI.pt=setTimeout(()=>{UI.push=null;renderApp()},7000);}}}
+
+// =====================================================================
+// 飼い主アプリ
+// =====================================================================
+const IC={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',ai:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" width="24" height="24">${IC[k]}</svg>`;
+const SCR={welcome:'APP-00 はじめに',signup:'APP-01 会員登録・規約同意',consent:'APP-01 規約の再同意',notif:'APP-02 通知の許可',login:'APP-03 ログイン',home:'APP-04 ホーム',card:'APP-05 診察券',qr:'APP-06 QR読み取り',pets:'APP-07 ペット健康手帳',pet:'APP-08 ペット詳細',reserve:'APP-09 予約',myres:'APP-10 予約一覧',inbox:'APP-11 お知らせ',settings:'APP-12 設定',petAdd:'APP-13 ペット登録',deleted:'APP-14 削除完了',ai:'APP-15 AI相談'};
+
+function frame(title,body,{nav=true,id,back,right=true}={}){
+  const o=me();const un=o?L('notes').filter(n=>n.owner===o.id&&!n.read).length:0;const a=UI.app;
+  const tab=(k,l,ic)=>`<button class="${a===k||(k==='pets'&&['pet','petAdd'].includes(a))||(k==='reserve'&&a==='myres')?'on':''}" data-go="${k}">${svg(ic)}${l}${k==='inbox'&&un?`<span class="badge">${un}</span>`:''}</button>`;
+  const p=UI.push;
+  return `<div class="sbar"><span>${hm()}</span><span>${jd(today())}</span></div><div class="ahead">${back?`<button data-go="${back}" aria-label="戻る">‹</button>`:''}<h3 class="rnd">${esc(title)}</h3>${nav&&right?`<button data-go="settings" aria-label="設定">${svg('gear')}</button>`:''}</div><div class="abody" data-scr="${id||a}" id="abody">${body}</div>${nav?`<nav class="anav">${tab('home','ホーム','home')}${tab('pets','健康手帳','book')}${tab('reserve','予約','cal')}${tab('ai','AI相談','ai')}${tab('inbox','お知らせ','bell')}</nav>`:''}
+  ${p?`<button class="push" data-a="openNote" data-id="${p.id}"><span class="ic">さ</span><span><b>${esc(p.title)}</b><span style="display:block;font-size:13px">${esc(p.body)}</span><small class="mute">今・タップして開く</small></span></button>`:''}${UI.sheet}${UI.osd?osdV():''}`;
+}
+function appView(){
+  if(!S.cfg)return setupV('app');
+  const o=me();
+  if(!o){if(sess.owner&&S.owners[sess.owner]?.deleted)return frame('アカウント削除',`<div class="empty"><h3>削除が完了しました</h3><p>個人データを削除し、登録メール宛に完了通知を送りました。</p><button class="btn" data-a="logoutOwner">最初の画面へ</button></div>`,{nav:false,id:'deleted'});
+    return {welcome:welcomeV,signup:signupV,login:loginV}[UI.auth]()}
+  if((o.consentVer||0)<S.cfg.termsVer)return consentV(true);
+  if(o.notif==='unset')return frame('通知について',`<div class="hero"><h3 class="rnd" style="margin:0 0 6px">予防の時期を、お知らせします</h3><p style="margin:0">ワクチン・予防薬の予定日の<b>${S.cfg.notifyDays.join('日前と')}日前</b>、予約の前日にお知らせします。通知からそのまま予約できます。病院からの休診のお知らせも届きます。</p></div><p class="mute">このあとスマホの確認画面が出ます。許可しなくても、アプリ内の「お知らせ」で同じ内容を確認できます。</p><button class="btn w" data-a="askNotif">次へ</button>`,{nav:false,id:'notif'});
+  if(UI.pendingJoin){const c=UI.pendingJoin;UI.pendingJoin=null;if(!isMember(o.id,c))setTimeout(()=>joinClinic(c),0)}
+  const fn={home:homeV,card:cardV,qr:qrV,pets:petsV,pet:petV,reserve:resV,myres:myresV,inbox:inboxV,settings:setV,petAdd:petAddV,ai:aiV}[UI.app]||homeV;
+  return fn();
+}
+const TERMS=`<div class="c" style="max-height:220px;overflow:auto;font-size:13px"><h4>利用規約（第${S.cfg?.termsVer||1}版）</h4><p>本アプリは、さくら動物病院（以下「当院」）が提供する会員アプリです。診察券の表示、ペットの予防記録の確認、予約、お知らせの受信、AIによる案内に利用できます。AIによる案内は一般的な情報であり、診断や治療の判断ではありません。</p><h4>プライバシーポリシー</h4><p>当院は、飼い主様の氏名・連絡先・ペットの情報・予約と予防の記録を、予防の案内と予約の受付のために利用します。他の病院から閲覧されることはありません。AIには氏名・連絡先など個人を特定できる情報を送りません。削除の申請から30日以内に削除します。</p></div>`;
+function welcomeV(){return frame('さくら動物病院',`<div style="text-align:center;padding:26px 0 10px"><div class="ava" style="margin:auto;background:var(--pri);width:84px;height:84px;font-size:34px">さ</div><h2 class="rnd" style="margin:14px 0 4px">さくら動物病院アプリ</h2><p class="mute">予防の時期のお知らせ・予約・診察券</p></div>${UI.pendingJoin?`<div class="alert">受付のQRを読み取りました：<b>${CL[UI.pendingJoin]}</b>。会員登録またはログインすると、この病院の診察券が入ります。</div>`:''}<button class="btn w" data-a="auth" data-v="signup">はじめての方（会員登録）</button><div style="height:10px"></div><button class="btn line w" data-a="auth" data-v="login">ログイン</button>`,{nav:false,id:'welcome'})}
+function signupV(){const e=UI.authErr;return frame('会員登録',`<label class="lbl" for="suN">お名前 *</label><input class="in" id="suN" data-k="suN" value="${esc(fv('suN'))}" autocomplete="name" placeholder="例：模擬 一子"><label class="lbl" for="suE">メールアドレス *</label><input class="in" id="suE" data-k="suE" type="email" value="${esc(fv('suE'))}" autocomplete="email" placeholder="例：tester1@example.com"><label class="lbl" for="suP">パスワード *（8文字以上）</label><input class="in" id="suP" data-k="suP" type="password" value="${esc(fv('suP'))}" autocomplete="new-password"><label class="lbl" for="suP2">パスワード（確認） *</label><input class="in" id="suP2" data-k="suP2" type="password" value="${esc(fv('suP2'))}" autocomplete="new-password">${TERMS}<label class="row" style="margin:8px 0"><input type="checkbox" data-k="suOK" ${fv('suOK')?'checked':''} style="width:22px;height:22px"> 利用規約とプライバシーポリシーに同意します</label>${e?`<div class="alert bad">${e.map(esc).join('<br>')}</div>`:''}<button class="btn w" data-a="signup">登録する</button><p class="mute">検証用です。普段お使いのパスワードは使わないでください。</p>`,{nav:false,id:'signup',back:'welcome'})}
+function loginV(){const e=UI.authErr;return frame('ログイン',`<label class="lbl" for="liE">メールアドレス</label><input class="in" id="liE" data-k="liE" type="email" value="${esc(fv('liE','demo@example.com'))}" autocomplete="email"><label class="lbl" for="liP">パスワード</label><input class="in" id="liP" data-k="liP" type="password" value="${esc(fv('liP','mock1234'))}" autocomplete="current-password">${e?`<div class="alert bad">${e.map(esc).join('<br>')}</div>`:''}<button class="btn w" style="margin-top:12px" data-a="login">ログイン</button><p class="mute">テスト用アカウントはシナリオ操作パネルに一覧があります。</p>`,{nav:false,id:'login',back:'welcome'})}
+function consentV(){return frame('利用規約が改訂されました',`<div class="alert"><b>改訂内容（第${S.cfg.termsVer}版）</b><br>・お知らせの配信目的に「キャンペーンの案内」を追加しました<br>・データの保存期間を明記しました</div>${TERMS}<label class="row" style="margin:8px 0"><input type="checkbox" data-k="reOK" ${fv('reOK')?'checked':''} style="width:22px;height:22px"> 改訂後の内容に同意します</label><button class="btn w" data-a="reconsent">同意して進む</button>`,{nav:false,id:'consent'})}
+function osdV(){return `<div class="osd"><div><p><b>“さくら動物病院”は通知を送信します。よろしいですか？</b><br><span style="font-size:13px">通知方法は、テキスト、サウンド、アイコンバッジが利用できる可能性があります。</span></p><div class="bb"><button data-a="osd" data-v="denied">許可しない</button><button data-a="osd" data-v="granted">許可</button></div></div></div>`}
+function homeV(){
+  const o=me();
+  if(!o.members?.length)return frame('ホーム',`<div class="hero"><h3 class="rnd" style="margin:0 0 6px">病院とつながりましょう</h3><p style="margin:0 0 10px">受付で見せてもらうQRコードを読み取ると、診察券がアプリに入り、予防の記録が届くようになります。</p><button class="btn acc w" data-go="qr">QRコードを読み取る</button></div>${aiCard()}`);
+  const ups=L('recs').filter(r=>petOf(r.pet)?.owner===o.id&&isMember(o.id,r.clinic)).sort((a,b)=>a.next<b.next?-1:1).slice(0,3);
+  const nr=L('res').filter(r=>r.owner===o.id&&r.status==='予約'&&r.date>=today()).sort((a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1)[0];
+  const ps=petsOf(o.id);
+  return frame('ホーム',`${nr?`<div class="c" style="border-color:var(--acc)"><span class="pill acc">次の予約</span><h4 style="margin-top:6px">${jd(nr.date)} ${nr.time}　${esc(nr.menu)}${nr.detail?'（'+esc(nr.detail)+'）':''}</h4><div class="mute">${CL[nr.clinic]}・${esc(petOf(nr.pet)?.name||'')}</div><div class="row" style="margin-top:8px"><button class="btn sm ghost" data-a="ics" data-id="${nr.id}">カレンダーに追加</button><button class="btn sm line" data-go="myres">予約の確認・変更</button></div></div>`:''}
+  <div class="c"><h4>予防の予定</h4>${ups.map(r=>{const p=petOf(r.pet),d=diff(today(),r.next);return `<div class="li"><div class="ava" style="background:${COLORS[ps.indexOf(p)%4]};width:40px;height:40px;font-size:15px">${esc(p.name[0])}</div><div class="t"><b>${esc(p.name)}・${esc(r.type)}</b><span class="mute">${jd(r.next)}</span></div><div class="due">${d<0?'超過':d===0?'今日':'あと'+d+'日'}</div></div>`}).join('')||'<div class="mute">予定はまだありません（病院で予防を受けると自動で入ります）</div>'}<button class="btn ghost w" data-go="reserve" style="margin-top:8px">予約する</button></div>
+  ${aiCard()}<div class="row"><button class="btn line" style="flex:1" data-go="card">診察券を表示</button><button class="btn line" style="flex:1" data-go="qr">病院を追加</button></div>`);
+}
+const aiCard=()=>`<button class="c" style="width:100%;text-align:left;background:var(--ai);border-color:transparent" data-go="ai"><span class="pill ai">AI相談</span><h4 style="margin:6px 0 2px">予約や予防のこと、AIに聞けます</h4><span class="mute">「来週の土曜に予防の予約を取りたい」など。診断や薬の判断はしません。</span></button>`;
+function cardV(){const o=me();return frame('診察券',(o.members||[]).map(m=>`<div class="card-id"><div style="font-size:13px;opacity:.85">${CL[m.clinic]}　会員証</div><div style="margin:10px 0 2px;font-size:13px;opacity:.85">診察券番号</div><div class="no">${esc(m.no)}</div><div style="font-size:14px">${esc(o.name)} 様</div><div class="bc"><svg data-bc="${esc(m.no.replace(/\D/g,''))}"></svg></div><div style="font-size:12px;opacity:.85;margin-top:6px">受付でこの画面を見せてください（バーコードは読み取り可能です）</div></div>`).join('')||'<div class="empty">診察券はまだありません<br><br><button class="btn" data-go="qr">QRを読み取る</button></div>',{id:'card',back:'home'})}
+function qrV(){const o=me();return frame('QRコードを読み取る',`<p style="margin-top:0">受付で提示されたQRコードを読み取ります。</p><div class="qrbox ${UI.scanning?'on':''}">${UI.scanning?'<span>読み取り中…</span>':`<span class="mute">カメラ</span>`}</div>${UI.scanning?'':`<button class="btn acc w" data-a="scan">カメラを起動して読み取る</button><div class="row" style="margin-top:6px"><span class="mute">（モック）読み取るQR：</span><select class="in" style="flex:1;min-height:34px;font-size:13px" data-k="scanC">${Object.keys(CL).map(k=>`<option value="${k}" ${fv('scanC','c1')===k?'selected':''}>${CL[k]}</option>`).join('')}</select></div>`}<p class="mute">スマホの標準カメラでQRを読み取っても、このアプリが開いて登録できます。</p><div id="qrMsg"></div>
+  <div class="c"><h4>病院コードで登録</h4><p class="mute" style="margin-top:0">QRが読めないときは、受付で伝えられた病院コードを入力してください。</p><div class="row"><input class="in" style="flex:1" data-k="clCode" value="${esc(fv('clCode'))}" placeholder="例：SKR-1001" autocapitalize="characters"><button class="btn" data-a="codeJoin">登録</button></div></div>
+  ${o.members?.length?`<div class="c"><h4>登録済みの病院</h4>${o.members.map(m=>`<div class="li"><div class="t"><b>${CL[m.clinic]}</b><span class="mute">診察券 ${esc(m.no)}</span></div></div>`).join('')}</div>`:''}`,{id:'qr',back:'home'})}
+const age=b=>{const y=diff(b,today())/365.25;return y>=1?`${Math.floor(y)}歳`:`${Math.max(0,Math.floor(y*12))}か月`};
+function petsV(){const ps=petsOf(me().id);return frame('ペット健康手帳',`${ps.map((p,i)=>{const rs=L('recs').filter(r=>r.pet===p.id).sort((a,b)=>a.next<b.next?-1:1);const nx=rs[0];return `<button class="c pet" style="width:100%;text-align:left" data-a="pet" data-id="${p.id}"><div class="ava" style="background:${COLORS[i%4]}">${esc(p.name[0])}</div><div style="flex:1"><b style="font-size:16px">${esc(p.name)}</b><div class="mute">${esc(p.sp)}・${esc(p.breed)}・${age(p.birth)}</div>${nx?`<div style="font-size:13px;margin-top:2px">次回 ${esc(nx.type)} <b>${jd(nx.next)}</b></div>`:''}</div><span style="font-size:22px;color:var(--mute)">›</span></button>`}).join('')||'<div class="empty">ペットが登録されていません</div>'}<button class="btn ghost w" data-go="petAdd">＋ ペットを追加</button>`)}
+function petV(){const p=petOf(UI.petSel);if(!p)return petsV();const ps=petsOf(p.owner);
+  const rs=L('recs').filter(r=>r.pet===p.id).sort((a,b)=>a.next<b.next?-1:1);const vis=L('res').filter(r=>r.pet===p.id&&r.status==='来院').sort((a,b)=>a.date<b.date?1:-1);
+  return frame(p.name,`<div class="c pet"><div class="ava" style="background:${COLORS[ps.indexOf(p)%4]}">${esc(p.name[0])}</div><div><b style="font-size:17px">${esc(p.name)}</b><div class="mute">${esc(p.sp)}・${esc(p.breed)}<br>${p.birth.replace(/-/g,'/')}生（${age(p.birth)}）</div></div></div>
+  <div class="c"><h4>ワクチン・予防薬</h4>${rs.map(r=>`<div class="li"><div class="t"><b>${esc(r.type)}</b><span class="mute">前回 ${r.date.replace(/-/g,'/')}・${sc(r.clinic)}</span></div><div style="text-align:right"><span class="mute">次回予定</span><div style="font-weight:800;color:${r.next<today()?'var(--bad)':'var(--acc)'}">${jd(r.next)}</div></div></div>`).join('')||'<div class="mute">記録はまだありません（病院で実施すると自動で入ります）</div>'}</div>
+  <div class="c"><h4>来院の履歴</h4>${vis.map(v=>`<div class="li"><div class="t"><b>${jd(v.date)} ${esc(v.menu)}</b><span class="mute">${esc(v.detail||'')} ${CL[v.clinic]}</span></div></div>`).join('')||'<div class="mute">アプリ導入後の来院がここに並びます</div>'}</div>`,{id:'pet',back:'pets'})}
+function petAddV(){const e=UI.petErr;return frame('ペットを追加',`<label class="lbl" for="paN">名前 *</label><input class="in" id="paN" data-k="paN" value="${esc(fv('paN'))}" maxlength="20"><label class="lbl">動物種 *</label><div class="seg">${Object.keys(S.cfg.cyc).map(s=>`<button class="${fv('paS','犬')===s?'on':''}" data-a="form" data-k="paS" data-v="${s}">${s}</button>`).join('')}</div><label class="lbl" for="paB">品種</label><input class="in" id="paB" data-k="paB" value="${esc(fv('paB'))}" maxlength="30"><label class="lbl" for="paD">生年月日 *</label><input class="in" id="paD" data-k="paD" value="${esc(fv('paD'))}" type="date" max="${today()}">${e?`<div class="alert bad">${e.map(esc).join('<br>')}</div>`:''}<button class="btn w" style="margin-top:12px" data-a="petAdd">登録する</button>`,{id:'petAdd',back:'pets'})}
+function resV(){
+  const o=me();if(!o.members?.length)return frame('予約',`<div class="empty">病院の会員登録をすると予約できます<br><br><button class="btn" data-go="qr">QRを読み取る</button></div>`);
+  const v=UI.rv;const ps=petsOf(o.id);
+  if(!v.clinic||!isMember(o.id,v.clinic))v.clinic=o.members[0].clinic;v.menu=v.menu||'予防';if(!ps.some(p=>p.id===v.pet))v.pet=ps[0]?.id;
+  const ds=Array.from({length:28},(_,i)=>add(today(),i+1));if(!v.date||v.date<=today()||isClosed(v.clinic,v.date))v.date=ds.find(d=>!isClosed(v.clinic,d));
+  const types=v.menu==='予防'?Object.keys(S.cfg.cyc[petOf(v.pet)?.sp||'犬']):[];if(v.menu==='予防'&&!types.includes(v.detail))v.detail=types[0];
+  return frame(v.edit?'予約の変更':'予約',`${v.from?`<div class="alert">通知から開きました：<b>${esc(v.detail||v.menu)}</b>を選択済みです</div>`:''}
+  ${o.members.length>1?`<label class="lbl">病院</label><div class="seg">${o.members.map(m=>`<button class="${m.clinic===v.clinic?'on':''}" data-a="rv" data-k="clinic" data-v="${m.clinic}">${sc(m.clinic)}</button>`).join('')}</div>`:`<div class="mute">${CL[v.clinic]}（${esc(S.cfg.hours)}）</div>`}
+  <label class="lbl">メニュー</label><div class="seg">${MENUS.map(m=>`<button class="${m===v.menu?'on':''}" data-a="rv" data-k="menu" data-v="${m}">${m}</button>`).join('')}</div>
+  <label class="lbl">ペット</label>${ps.length?`<div class="seg">${ps.map(p=>`<button class="${p.id===v.pet?'on':''}" data-a="rv" data-k="pet" data-v="${p.id}">${esc(p.name)}</button>`).join('')}</div>`:'<div class="alert">先にペットを登録してください <button class="btn sm" data-go="petAdd">登録</button></div>'}
+  ${v.menu==='予防'?`<label class="lbl">予防の種類</label><div class="seg" style="flex-wrap:wrap">${types.map(t=>`<button class="${t===v.detail?'on':''}" data-a="rv" data-k="detail" data-v="${t}">${t}</button>`).join('')}</div>`:''}
+  <label class="lbl">日付</label><div class="days">${ds.map(d=>{const c=isClosed(v.clinic,d);const x=pd(d);return `<button class="${d===v.date?'sel':''}" data-a="rv" data-k="date" data-v="${d}" ${c?'disabled':''}>${x.getMonth()+1}月<b>${x.getDate()}</b>${c?'休診':WD[x.getDay()]}</button>`}).join('')}</div>
+  <label class="lbl">時間（${v.date?jd(v.date):''}）</label><div class="slots">${TIMES.map(t=>{const f=full(v.clinic,v.date,t,v.menu,v.edit);return `<button class="${f?'full':''} ${t===v.time?'sel':''}" data-a="rv" data-k="time" data-v="${t}" aria-label="${t}${f?' 満枠':''}">${t}</button>`}).join('')}</div>
+  <div id="rvMsg" style="margin-top:10px">${UI.rvMsg||''}</div>
+  <button class="btn acc w" style="margin-top:10px" data-a="book">${v.edit?'この内容に変更する':'予約を確定する'}</button>
+  <button class="btn line w" style="margin-top:8px" data-go="myres">自分の予約一覧</button>`,{id:'reserve'});
+}
+function myresV(){const o=me();
+  const rs=L('res').filter(r=>r.owner===o.id).sort((a,b)=>(a.date+a.time)<(b.date+b.time)?1:-1);const ws=L('wait').filter(w=>w.owner===o.id);
+  return frame('予約一覧',`${rs.map(r=>`<div class="c"><div class="row"><span class="pill ${r.status==='予約'?'acc':r.status==='来院'?'ok':''}">${r.status}</span><span class="sp"></span><span class="mute">${sc(r.clinic)}</span></div><h4 style="margin:6px 0 2px">${jd(r.date)} ${r.time}　${esc(r.menu)}${r.detail?'（'+esc(r.detail)+'）':''}</h4><div class="mute">${esc(petOf(r.pet)?.name||'')}</div>${r.status==='予約'&&r.date>=today()?`<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-a="editRes" data-id="${r.id}">変更</button><button class="btn sm bad" data-a="cancelRes" data-id="${r.id}">取り消す</button><button class="btn sm line" data-a="ics" data-id="${r.id}">カレンダーに追加</button></div>`:''}</div>`).join('')||'<div class="empty">予約はありません</div>'}
+  ${ws.length?`<div class="c"><h4>キャンセル待ち</h4>${ws.map(w=>`<div class="li"><div class="t"><b>${jd(w.date)} ${w.time} ${w.menu}</b><span class="mute">${CL[w.clinic]}・登録 ${esc(w.at)}</span></div><button class="btn sm line" data-a="unwait" data-id="${w.id}">解除</button></div>`).join('')}</div>`:''}`,{id:'myres',back:'reserve'})}
+function inboxV(){const o=me();const ns=L('notes').filter(n=>n.owner===o.id).sort((a,b)=>b.ts-a.ts);
+  return frame('お知らせ',`${o.notif!=='granted'?`<div class="alert">通知はオフです。病院からのお知らせと予防の案内は、この一覧で確認できます。<br><button class="btn sm" style="margin-top:6px" data-a="notifOn">通知をオンにする</button></div>`:''}${ns.length&&ns.some(n=>!n.read)?`<div class="row" style="margin-bottom:8px"><span class="sp"></span><button class="btn sm line" data-a="readAll">すべて既読にする</button></div>`:''}${ns.map(n=>`<button class="c" style="width:100%;text-align:left;${n.read?'':'border-color:var(--acc)'}" data-a="openNote" data-id="${n.id}"><div class="row"><span class="pill ${n.kind==='リマインド'?'acc':n.kind==='キャンセル待ち'?'warn':''}">${esc(n.kind)}</span>${n.read?'':'<span class="pill bad">未読</span>'}<span class="sp"></span><span class="mute">${jd(n.date)}</span></div><h4 style="margin:6px 0 2px">${esc(n.title)}</h4><div style="font-size:14px">${esc(n.body)}</div>${n.link?'<div style="color:var(--pri);font-weight:700;margin-top:4px;font-size:13px">予約画面へ ›</div>':''}</button>`).join('')||'<div class="empty">お知らせはまだありません</div>'}`)}
+function setV(){const o=me();
+  return frame('設定',`<div class="c"><h4>${esc(o.name)} 様</h4><div class="mute">${esc(o.email)}</div><div class="mute">会員：${(o.members||[]).map(m=>CL[m.clinic]).join('、')||'なし'}</div></div>
+  <div class="c"><div class="li"><div class="t"><b>通知</b><span class="mute">${o.notif==='granted'?'オン（プッシュ通知）':'オフ（アプリ内のみ）'}</span></div><button class="btn sm ghost" data-a="${o.notif==='granted'?'notifOff':'notifOn'}">${o.notif==='granted'?'オフにする':'オンにする'}</button></div>
+  <div class="li"><div class="t"><b>利用規約・プライバシーポリシー</b><span class="mute">第${o.consentVer}版に同意済み</span></div></div>
+  <div class="li"><div class="t"><b>診察券</b></div><button class="btn sm line" data-go="card">表示</button></div></div>
+  <button class="btn line w" data-a="logoutOwner">ログアウト</button><div style="height:10px"></div>
+  ${o.deleteAt?`<div class="alert">削除を申請済みです。<b>${jd(o.deleteAt)}</b>までに削除し、完了をお知らせします。<br><button class="btn sm line" style="margin-top:6px" data-a="undoDel">申請を取り消す</button></div>`:`<button class="btn bad w" data-a="delAsk">アカウントを削除する</button>`}`,{id:'settings',back:'home',right:false})}
+
+// ---------- AI相談（実際に生成AIを呼び出す） ----------
+const AI_SUGGEST=['来週の土曜日に予防の予約を取りたい','次のワクチンはいつ？','フィラリア予防はいつまで続けるの？','休診日を教えて','予約をキャンセルしたい'];
+function aiV(){const o=me();const ok=true;
+  const msgs=UI.chat.map(m=>m.role==='user'?`<div class="msg u">${esc(m.show||m.content)}</div>`:m.prop?propCard(m.prop):`<div class="msg a ${m.think?'think':''}" ${m===UI.live?'id="aiLive"':''}>${esc(m.content)}</div>`).join('');
+  const body=`<div class="chat" id="chat">${UI.chat.length?'':`<div class="msg a">こんにちは。さくら動物病院のAIアシスタントです。予約の空き確認や予約の手続き、予防の時期、休診日などをご案内します。\n\n病気の診断・お薬の判断はできません。気になる症状があるときは病院へお電話ください（本院 ${TEL.c1}）。</div>`}${msgs}</div>${UI.chat.length?'':`<div class="chips">${AI_SUGGEST.map(s=>`<button data-a="aiAsk" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}`;
+  const html=frame('AI相談',body,{id:'ai'});
+  return html.replace(/<nav class="anav">/,`<div class="compose"><textarea id="aiIn" data-k="aiIn" rows="1" placeholder="メッセージを入力" ${ok?'':'disabled'}>${esc(fv('aiIn'))}</textarea>${UI.chatBusy?`<button class="btn line" data-a="aiStop">停止</button>`:`<button class="btn" data-a="aiSend" ${ok?'':'disabled'}>送信</button>`}</div><nav class="anav">`);
+}
+function propCard(p){const done=p.done;return `<div class="prop"><span class="pill acc">予約の内容（確認）</span><h4 style="margin:6px 0 2px">${jd(p.date)} ${p.time}　${esc(p.menu)}${p.detail?'（'+esc(p.detail)+'）':''}</h4><div class="mute">${CL[p.clinic]}・${esc(petOf(p.pet)?.name||'')}</div>${done?`<div class="alert ok" style="margin-bottom:0">${esc(done)}</div>`:`<div class="row" style="margin-top:8px"><button class="btn acc sm" data-a="propOk" data-id="${p.id}">この内容で予約する</button><button class="btn line sm" data-a="propNo" data-id="${p.id}">やめる</button></div>`}</div>`}
+// ---------- AI相談（モック：実際のAIは呼び出さず、本物らしく応答する） ----------
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function streamTo(text,on,step=2,ms=22){let out='';for(let i=0;i<text.length;i+=step){out=text.slice(0,i+step);on(out);await sleep(ms)}on(text);return text}
+const PET_WORDS=o=>petsOf(o.id);
+function parseWhen(t){const T=today();let d=null,m;
+  if(/明後日|あさって/.test(t))d=add(T,2);else if(/明日|あした/.test(t))d=add(T,1);else if(/今日|きょう/.test(t))d=add(T,1);
+  if((m=t.match(/(\d{1,2})\s*[月\/]\s*(\d{1,2})\s*日?/))){const y=pd(T).getFullYear();let x=`${y}-${String(m[1]).padStart(2,'0')}-${String(m[2]).padStart(2,'0')}`;if(x<=T)x=`${y+1}${x.slice(4)}`;d=x}
+  else if((m=t.match(/(\d{1,2})日/))){const x0=pd(T);let x=fd(new Date(x0.getFullYear(),x0.getMonth(),+m[1]));if(x<=T)x=fd(new Date(x0.getFullYear(),x0.getMonth()+1,+m[1]));d=x}
+  const wm=t.match(/([日月火水木金土])曜/);
+  if(wm){const wd=WD.indexOf(wm[1]);let base=add(T,1);if(/来週/.test(t)){const dd=pd(T).getDay();base=add(T,((8-dd)%7)||7)}let x=base;while(pd(x).getDay()!==wd)x=add(x,1);d=x}
+  else if(!d&&/来週/.test(t)){const dd=pd(T).getDay();d=add(T,((8-dd)%7)||7)}
+  else if(!d&&/週末/.test(t)){let x=add(T,1);while(pd(x).getDay()!==6)x=add(x,1);d=x}
+  return d}
+function parseTime(t){let m=t.match(/(\d{1,2})\s*[:時]\s*(\d{2}|半)?/);if(m){let h=+m[1];if(/午後|夕方/.test(t)&&h<12)h+=12;if(h<9&&!/午前/.test(t))h+=12;const mm=m[2]==='半'?'30':(m[2]||'00');return `${String(h).padStart(2,'0')}:${mm}`}return null}
+function aiReply(raw){
+  const o=me();const t=raw.replace(/\s+/g,'');const ps=petsOf(o.id);const cs=(o.members||[]).map(m=>m.clinic);
+  const pet=ps.find(p=>t.includes(p.name))||ps[0];
+  if(/吐|嘔吐|下痢|咳|せき|元気がない|元気ない|食べない|食欲|血|痛|けいれん|痙攣|震え|ぐったり|かゆ|痒|熱|誤飲|食べてしまった|飲み込|病気|薬|量/.test(t)&&!/予約/.test(t))
+    return {text:`ご心配ですね。申し訳ありませんが、症状の判断やお薬についてのご案内は、AIではできません（医療的な判断になるため）。\n\n・気になる症状がある場合は、${cs.length?CL[cs[0]]+'（'+TEL[cs[0]]+'）':'かかりつけの病院'}へお電話ください。\n・ぐったりしている、呼吸が苦しそう、けいれんしている、異物を飲み込んだ、などの場合は、すぐに夜間救急へご連絡ください。\n\n受診のご予約をご希望でしたら、「明日の診療の予約を取りたい」のようにお伝えいただければ空きをお調べします。`};
+  if(!cs.length)return {text:'まだ病院の会員登録がお済みでないようです。受付で見せてもらうQRコードを「ホーム」から読み取ると、予約や予防のお知らせが使えるようになります。'};
+  if(/キャンセル|取り消|取消|変更/.test(t)){const rs=L('res').filter(r=>r.owner===o.id&&r.status==='予約'&&r.date>=today()).sort((a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1);
+    return {text:rs.length?`現在のご予約はこちらです。\n${rs.map(r=>`・${jd(r.date)} ${r.time} ${r.menu}${r.detail?'（'+r.detail+'）':''}／${petOf(r.pet)?.name||''}`).join('\n')}\n\n変更・取り消しは「予約」→「自分の予約一覧」から、各予約の「変更」「取り消す」ボタンでできます。取り消した枠は、キャンセル待ちの方へ順番にご案内されます。`:'現在、これからのご予約はありません。新しくご予約される場合は、ご希望の日にちやメニューをお知らせください。'}}
+  if(/休診|休み|定休|営業|診療時間|何時から|何時まで|開いて/.test(t)&&!/予約/.test(t)){
+    return {text:cs.map(c=>`${CL[c]}\n・診療時間：${S.cfg.hours}\n・定休日：${S.cfg.closedWd[c].map(i=>WD[i]).join('・')}曜日\n・臨時休診：${(S.cfg.closed[c]||[]).filter(d=>d>=today()).map(jd).join('、')||'予定なし'}`).join('\n\n')+'\n\n休診日は予約画面の日付にも「休診」と表示されます。'}}
+  if(/持ち物|持って|もってい/.test(t))return {text:'ご来院の際は、次のものをお持ちください。\n・アプリの診察券（受付で画面を見せてください）\n・ワクチンや予防薬の証明書があればお持ちください（アプリの健康手帳でも確認できます）\n・犬の場合はリードやキャリーバッグ、猫の場合はキャリーケース\n\n初めての病院では、これまでの予防の記録があるとスムーズです。'};
+  if(/予約|空き|空いて|取りたい|取れ|行きたい|受けたい|うけたい/.test(t)){
+    const menu=/トリミング|カット|シャンプー/.test(t)?'トリミング':/診療|診察|みてほしい|診て/.test(t)?'診療':'予防';
+    let detail='';if(menu==='予防'){const types=Object.keys(S.cfg.cyc[pet?.sp||'犬']);detail=types.find(x=>t.includes(x.replace('ワクチン','')))||(/フィラリア/.test(t)?types.find(x=>x.includes('フィラリア')):/ノミ|ダニ/.test(t)?types.find(x=>x.includes('ノミ')):/狂犬病/.test(t)?types.find(x=>x.includes('狂犬病')):/ワクチン/.test(t)?types.find(x=>x.includes('混合')):null)||L('recs').filter(r=>r.pet===pet?.id).sort((a,b)=>a.next<b.next?-1:1)[0]?.type||types[0]}
+    const c=cs[0];const want=parseWhen(t);const tm=parseTime(t);const am=/午前|朝/.test(t),pm=/午後|夕方|夜/.test(t);
+    const okT=x=>(!am||x<'12:00')&&(!pm||x>='12:00');
+    let start=want||add(today(),1);const days=[];for(let k=0;k<(want?1:7)&&days.length<3;k++){const x=add(start,k);if(isClosed(c,x))continue;const open=TIMES.filter(x2=>!full(c,x,x2,menu)&&okT(x2));if(open.length)days.push({d:x,open})}
+    if(want&&isClosed(c,want))return {text:`${jd(want)}は${CL[c]}の休診日です。前後の日でお調べしましょうか？「${jd(add(want,1))}はどう？」のようにお知らせください。`};
+    if(!pet)return {text:'ご予約の前に、ペットの登録をお願いします。「健康手帳」の「＋ ペットを追加」から登録できます。'};
+    if(!days.length){
+      const alt=[];for(let k=0;k<10&&alt.length<2;k++){const x=add(want||add(today(),1),k+1);if(isClosed(c,x))continue;const open=TIMES.filter(x2=>!full(c,x,x2,menu));if(open.length)alt.push({d:x,open})}
+      return {text:`${want?jd(want)+'の':''}${menu}の枠は埋まっています。キャンセル待ちに登録すると、空きが出たときにお知らせします（予約画面で満枠の時間を選ぶと登録できます）。${alt.length?`\n\n近い日の空き：\n${alt.map(a=>`・${jd(a.d)} ${a.open.slice(0,4).join('、')}`).join('\n')}`:''}`}}
+    let pick=days[0],time=pick.open[0];if(tm){const hit=days.find(dd=>dd.open.includes(tm));if(hit){pick=hit;time=tm}}
+    const prop={id:uid('pp'),clinic:c,menu,pet:pet.id,detail:menu==='予防'?detail:'',date:pick.d,time};
+    const lines=days.map(dd=>`・${jd(dd.d)}：${dd.open.slice(0,5).join('、')}${dd.open.length>5?' ほか':''}`).join('\n');
+    return {text:`${CL[c]}の${menu}${menu==='予防'?'（'+detail+'）':''}の空きをお調べしました。\n${lines}\n\n${tm&&time!==tm?`ご希望の${tm}は埋まっているため、`:''}${pet.name}ちゃんで ${jd(pick.d)} ${time} の内容を下に表示しました。よろしければ「この内容で予約する」を押してください。別の時間がよければお知らせください。`,prop}}
+  if(/いつ|次|予定|時期|期限|まだ/.test(t)&&/ワクチン|予防|フィラリア|ノミ|ダニ|狂犬病|注射/.test(t)){
+    const rs=L('recs').filter(r=>ps.some(p=>p.id===r.pet)&&(!t.match(new RegExp(ps.map(p=>p.name).join('|')))||r.pet===pet.id)).sort((a,b)=>a.next<b.next?-1:1);
+    return {text:rs.length?`次の予防の予定です。\n${rs.map(r=>`・${petOf(r.pet).name}：${r.type} ${jd(r.next)}（${diff(today(),r.next)<0?'予定日を過ぎています':'あと'+diff(today(),r.next)+'日'}）`).join('\n')}\n\n予定日の${S.cfg.notifyDays.join('日前と')}日前にお知らせします。ご予約もこちらで承れます。`:'まだ予防の記録がありません。病院で予防を受けると、次回の予定日が自動で健康手帳に入ります。'}}
+  if(/フィラリア/.test(t))return {text:'フィラリア予防は、一般的には蚊が出始めてから1か月後ごろに始め、蚊がいなくなってから1か月後ごろまで、毎月続けるのが目安とされています。始める前に血液検査をすることもあります。\n\nお住まいの地域やペットの状態で時期が変わるため、具体的な開始日やお薬は獣医師にご相談ください。'};
+  if(/ノミ|ダニ/.test(t))return {text:'ノミ・ダニ予防は、毎月1回のお薬で続けるのが一般的な目安です。暖かい時期だけでなく、室内でも通年で続けることがすすめられる場合があります。\n\nお薬の種類や量はペットの体重や体調で変わるため、獣医師にご相談ください。'};
+  if(/こんにちは|こんばんは|おはよう|はじめまして|ありがとう/.test(t))return {text:/ありがとう/.test(t)?'どういたしまして。ほかにもご予約や予防のことでお困りのことがあれば、いつでもお声がけください。':'こんにちは。ご予約の空き確認や予約の手続き、予防の時期、休診日などをご案内します。どうぞお気軽にお聞きください。'};
+  return {text:`お問い合わせありがとうございます。申し訳ありませんが、この内容はAIではお答えできませんでした。\n\nAIでご案内できるのは、予約の空き確認と予約、予防の時期、休診日・診療時間、アプリの使い方です。それ以外のご相談は${CL[cs[0]]}（${TEL[cs[0]]}）へお電話ください。`};
+}
+async function aiSend(text){
+  text=String(text||'').trim();if(!text||UI.chatBusy)return;
+  clr('aiIn');UI.chat.push({role:'user',content:text});const a={role:'assistant',content:'考えています…',think:true};UI.chat.push(a);UI.live=a;UI.chatBusy=true;UI.stop=false;renderApp();scrollChat();
+  await sleep(700+Math.random()*900);
+  const r=aiReply(text);a.think=false;
+  await streamTo(r.text,s=>{if(UI.stop)return;a.content=s;const el=$('aiLive');if(el){el.classList.remove('think');el.textContent=s;scrollChat()}});
+  if(UI.stop&&!a.content)a.content='（停止しました）';
+  if(r.prop&&!UI.stop)UI.chat.push({role:'assistant',content:'',prop:r.prop});
+  UI.chatBusy=false;UI.live=null;renderApp();scrollChat();
+}
+const scrollChat=()=>{const b=$('abody');if(b)b.scrollTop=b.scrollHeight};
+
+// =====================================================================
+// 管理Web
+// =====================================================================
+function admView(){
+  if(!S.cfg)return setupV('admin');
+  const s=staff();
+  if(!s||!sess.mfa){
+    if(s&&!UI.otp)UI.otp=String(100000+Math.floor(Math.random()*9e5));
+    if(s&&!s.mfa){const sec=UI.newSecret||(UI.newSecret=b32rand());const uri=`otpauth://totp/${encodeURIComponent('さくら動物病院:'+s.email)}?secret=${sec}&issuer=${encodeURIComponent('さくら動物病院')}&digits=6&period=30`;
+      return `<div class="login" data-scr="ADM-02"><span class="sid">ADM-02</span><h3 class="rnd">多要素認証の設定</h3><p>業務画面を使うには多要素認証の設定が必要です。スマホの認証アプリ（Google Authenticator、Microsoft Authenticator など）でQRを読み取り、表示された6桁のコードを入力してください。</p><div class="qrw" style="margin:10px auto">${qrSvg(uri)}</div><p class="mute" style="text-align:center">読み取れない場合はキーを手入力：<br><code style="font-size:13px">${sec.match(/.{1,4}/g).join(' ')}</code></p><label class="lbl" for="mfaS">6桁のコード</label><div class="aibox" style="white-space:normal;background:var(--soft)"><div class="h" style="color:var(--pri)">認証アプリ（モック）</div><div class="row"><span class="otp">${UI.otp.slice(0,3)} ${UI.otp.slice(3)}</span><span class="sp"></span><button class="btn sm" data-a="otpFill">このコードを入力</button></div></div><input class="in" id="mfaS" data-k="mfaS" value="${esc(fv('mfaS'))}" inputmode="numeric" maxlength="6" autocomplete="one-time-code">${UI.admErr?`<div class="alert bad">${esc(UI.admErr)}</div>`:''}<button class="btn w" style="margin-top:10px" data-a="mfaSetup">設定して進む</button><button class="btn line w" style="margin-top:8px" data-a="alogout">中止</button></div>`}
+    if(s)return `<div class="login" data-scr="ADM-02"><span class="sid">ADM-02</span><h3 class="rnd">多要素認証</h3><p class="mute">${esc(s.email)}<br>認証アプリに表示されている6桁のコードを入力してください。</p><div class="aibox" style="white-space:normal;background:var(--soft)"><div class="h" style="color:var(--pri)">認証アプリ（モック）</div><div class="row"><span class="otp">${UI.otp.slice(0,3)} ${UI.otp.slice(3)}</span><span class="sp"></span><button class="btn sm" data-a="otpFill">このコードを入力</button></div></div><input class="in otp" id="mfa" data-k="mfa" value="${esc(fv('mfa'))}" inputmode="numeric" maxlength="6" autocomplete="one-time-code">${UI.admErr?`<div class="alert bad">${esc(UI.admErr)}</div>`:''}<button class="btn w" style="margin-top:10px" data-a="mfa">確認</button><button class="btn line w" style="margin-top:8px" data-a="alogout">別のアカウントでログイン</button></div>`;
+    const lk=UI.lockedUntil&&UI.lockedUntil>Date.now();
+    return `<div class="login" data-scr="ADM-01"><span class="sid">ADM-01</span><h3 class="rnd" style="font-size:22px">さくら動物病院グループ 管理</h3><div class="row" style="margin:6px 0"><span class="mute">テスト用：</span>${L('staff').sort((a,b)=>a.id<b.id?-1:1).map(x=>`<button class="btn sm ${fv('aE','uketsuke@sakura.example')===x.email?'':'line'}" data-a="pickStaff" data-v="${esc(x.email)}">${esc(x.role.replace('・獣医師',''))}${x.clinic!=='all'?'（'+sc(x.clinic)+'）':''}</button>`).join('')}</div><label class="lbl" for="aE">メールアドレス</label><input class="in" id="aE" data-k="aE" value="${esc(fv('aE','uketsuke@sakura.example'))}" type="email" autocomplete="username"><label class="lbl" for="aP">パスワード</label><input class="in" id="aP" data-k="aP" value="${esc(fv('aP','admin1234'))}" type="password" autocomplete="current-password">${UI.admErr?`<div class="alert bad">${esc(UI.admErr)}</div>`:''}<button class="btn w" style="margin-top:12px" data-a="alogin">次へ</button><p class="mute">役割（受付・院長・本部・システム管理者）はアカウントごとに決まっています。テスト用アカウントの値を入力済みです。上のボタンで役割を切り替えられます。</p></div>`;
+  }
+  const allowed=ROLES[s.role];const cur=allowed.includes(UI.adm)||!MENU_ADM.some(m=>m[0]===UI.adm)?UI.adm:UI.adm;const ok=allowed.includes(cur);
+  const [,title,sid]=MENU_ADM.find(m=>m[0]===cur)||MENU_ADM[0];
+  const body=ok?({today:aToday,owners:aOwners,slots:aSlots,schedule:aSched,tpl:aTpl,news:aNews,report:aReport,chain:aChain,csv:aCsv,qr:aQr,logs:aLogs,users:aUsers}[cur])():`<div class="alert bad" style="margin-top:20px"><b>権限がありません。</b><br>「${esc(s.role)}」はこの画面を開けません。必要な場合はシステム管理者に依頼してください。</div>`;
+  return `<div class="atop"><h3 class="rnd">さくら動物病院グループ 管理</h3><span class="pill">${esc(s.role)}</span><span class="mute">${s.clinic==='all'?'全院':CL[s.clinic]}・${esc(s.name)}</span><span style="flex:1"></span><button class="btn sm line" data-a="alogout">ログアウト</button></div>
+  <div class="amain"><nav class="aside">${MENU_ADM.map(([k,l])=>`<button class="${k===cur?'on':''} ${allowed.includes(k)?'':'lock'}" data-adm="${k}">${allowed.includes(k)?'':'🔒︎'}${l}</button>`).join('')}</nav>
+  <div class="acont" data-scr="${sid}"><span class="sid">${sid}</span><h3 class="rnd">${title}</h3>${body}</div></div>`;
+}
+const myClinic=()=>{const s=staff();return s.clinic==='all'?'c1':s.clinic};
+const scope=()=>staff().clinic==='all'?Object.keys(CL):[staff().clinic];
+const oName=id=>S.owners[id]?.name||'（不明）';
+function aToday(){
+  const c=myClinic();const d=UI.admDate||today();const rs=L('res').filter(r=>r.clinic===c&&r.date===d&&r.status!=='取消').sort((a,b)=>a.time<b.time?-1:1);
+  return `<div class="row"><span class="mute">${CL[c]}</span><span class="sp"></span><button class="btn sm line" data-a="admDay" data-n="-1">‹ 前日</button><input class="in" style="width:170px;min-height:36px" type="date" id="admDate" value="${d}"><button class="btn sm line" data-a="admDay" data-n="1">翌日 ›</button><button class="btn sm ghost" data-a="admDay" data-n="0">今日</button></div>
+  <p class="mute">${jd(d)} の予約 ${rs.length}件（来院 ${rs.filter(r=>r.status==='来院').length}・未来院 ${rs.filter(r=>r.status==='未来院').length}）</p><table class="stack"><thead><tr><th>時間</th><th>飼い主</th><th>ペット</th><th>メニュー</th><th>経路</th><th>状態</th><th>操作</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${r.time}</td><td>${esc(oName(r.owner))}${S.owners[r.owner]?.app?' <span class="pill">アプリ</span>':''}</td><td>${esc(petOf(r.pet)?.name||'')}</td><td>${esc(r.menu)}${r.detail?'<br><span class="mute">'+esc(r.detail)+'</span>':''}</td><td>${esc(r.src)}</td><td><span class="pill ${r.status==='来院'?'ok':r.status==='未来院'?'bad':''}">${r.status}</span></td><td>${r.status==='予約'&&d<=today()?`<button class="btn sm" data-a="visit" data-id="${r.id}">来院</button> <button class="btn sm line" data-a="noshow" data-id="${r.id}">未来院</button>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="mute">この日の予約はありません。</td></tr>'}</tbody></table><div id="visitForm">${UI.visitRes?visitForm(S.res[UI.visitRes]):''}</div>
+  <details class="c" style="margin-top:14px"><summary style="font-weight:700;cursor:pointer">電話で受けた予約を登録する</summary>${phoneForm(c,d)}</details>`;
+}
+function phoneForm(c,d){const os=L('owners').filter(o=>!o.deleted&&isMember(o.id,c));const oid=fv('phO',os[0]?.id);const ps=petsOf(oid);
+  return `<div class="g2"><div><label class="lbl">飼い主</label><select class="in" data-k="phO" data-a2="rerender">${os.map(o=>`<option value="${o.id}" ${o.id===oid?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div><div><label class="lbl">ペット</label><select class="in" data-k="phP">${ps.map(p=>`<option value="${p.id}" ${p.id===fv('phP')?'selected':''}>${esc(p.name)}（${p.sp}）</option>`).join('')}</select></div>
+  <div><label class="lbl">日付</label><input class="in" type="date" data-k="phD" value="${esc(fv('phD',add(d,d<today()?0:1)))}" min="${today()}"></div><div><label class="lbl">時間</label><select class="in" data-k="phT">${TIMES.map(t=>`<option ${t===fv('phT')?'selected':''}>${t}</option>`).join('')}</select></div>
+  <div><label class="lbl">メニュー</label><select class="in" data-k="phM">${MENUS.map(m=>`<option ${m===fv('phM','予防')?'selected':''}>${m}</option>`).join('')}</select></div><div><label class="lbl">予防の種類（予防のとき）</label><input class="in" data-k="phX" value="${esc(fv('phX'))}" placeholder="例：混合ワクチン"></div></div><button class="btn" style="margin-top:10px" data-a="phoneBook">登録する</button>`}
+function visitForm(r){if(!r)return '';const p=petOf(r.pet);const sp=p?.sp||'犬';const types=Object.keys(S.cfg.cyc[sp]);
+  return `<div class="c" style="margin-top:14px;border-color:var(--pri)"><h4>来院登録：${esc(oName(r.owner))} 様・${esc(p?.name||'')}（${sp}）</h4><p class="mute">実施した予防を選ぶと、予防スケジュールの周期から次回予定日を計算し、飼い主のアプリの健康手帳に反映します。</p><div class="row">${types.map(t=>`<label class="row" style="gap:4px"><input type="checkbox" class="vt" value="${t}" ${t===r.detail?'checked':''}> ${t}（${S.cfg.cyc[sp][t]}日）</label>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn" data-a="visitOk" data-id="${r.id}">来院を登録</button><button class="btn line" data-a="visitX">閉じる</button></div></div>`}
+function aOwners(){const c=myClinic();const q=UI.ownerQ.trim();
+  const os=L('owners').filter(o=>!o.deleted&&isMember(o.id,c)&&(!q||o.name.includes(q)||petsOf(o.id).some(p=>p.name.includes(q))||(o.members||[]).some(m=>m.no.includes(q))));
+  const sel=S.owners[UI.ownerSel];
+  return `<p class="mute">${CL[c]}の会員だけを表示します（他院の飼い主情報は参照できません）。</p><div class="row"><input class="in" style="flex:1" id="ownerQ" value="${esc(UI.ownerQ)}" placeholder="飼い主名・ペット名・診察券番号で検索"></div>
+  <table class="stack" style="margin-top:8px"><thead><tr><th>飼い主</th><th>診察券番号</th><th>ペット</th><th>アプリ</th><th></th></tr></thead><tbody>${os.map(o=>`<tr><td><b>${esc(o.name)}</b></td><td>${esc(o.members.find(m=>m.clinic===c)?.no)}</td><td>${petsOf(o.id).map(p=>esc(p.name)).join('、')}</td><td>${o.app?`<span class="pill ok">利用中</span>${o.notif==='granted'?'':' <span class="mute">通知オフ</span>'}`:'<span class="mute">未登録</span>'}</td><td><button class="btn sm line" data-a="ownerSel" data-id="${o.id}">詳細</button></td></tr>`).join('')||'<tr><td colspan="5" class="mute">該当なし</td></tr>'}</tbody></table>
+  ${sel&&isMember(sel.id,c)?`<div class="c" style="margin-top:14px"><h4>${esc(sel.name)} 様</h4><div class="mute">電話 ${esc(sel.phone||'未登録')}</div>${petsOf(sel.id).map(p=>`<div style="margin-top:8px"><b>${esc(p.name)}</b> <span class="mute">${p.sp}・${esc(p.breed)}・${age(p.birth)}</span><table><tbody>${L('recs').filter(r=>r.pet===p.id).map(r=>`<tr><td>${esc(r.type)}</td><td>前回 ${r.date}</td><td>次回 <b>${jd(r.next)}</b></td></tr>`).join('')}</tbody></table></div>`).join('')}</div>`:''}`}
+function aSlots(){const c=myClinic();
+  return `<p class="mute">${CL[c]}の予約枠。1枠（30分）あたりの受付数と、定休の曜日・休診日を設定します。変更はすぐに飼い主アプリの空き枠に反映されます。</p><div class="g2"><div class="c"><h4>メニュー別の受付数（1枠あたり）</h4>${MENUS.map(m=>`<div class="li"><div class="t"><b>${m}</b><span class="mute">${TIMES[0]}〜${TIMES.at(-1)}・${TIMES.length}枠</span></div><input class="in" style="width:80px" type="number" min="0" max="9" value="${S.cfg.caps[c][m]}" data-cap="${m}"></div>`).join('')}<h4 style="margin-top:12px">定休の曜日</h4><div class="row">${[...WD].map((w,i)=>`<label class="row" style="gap:3px"><input type="checkbox" data-wd="${i}" ${S.cfg.closedWd[c].includes(i)?'checked':''}>${w}</label>`).join('')}</div><button class="btn" style="margin-top:12px" data-a="saveSlots">保存</button></div>
+  <div class="c"><h4>休診日</h4>${(S.cfg.closed[c]||[]).map(d=>`<div class="li"><div class="t">${jd(d)}</div><button class="btn sm line" data-a="unclose" data-d="${d}">解除</button></div>`).join('')||'<div class="mute">なし</div>'}<label class="lbl" for="clD">休診日を追加</label><div class="row"><input class="in" type="date" id="clD" data-k="clD" value="${esc(fv('clD'))}" min="${add(today(),1)}" style="flex:1"><button class="btn" data-a="close">追加</button></div><div id="clMsg">${UI.clMsg||''}</div></div></div>`}
+function aSched(){
+  return `<p class="mute">動物種・予防の種類ごとの周期と、通知のタイミングを設定します。周期の変更は、変更日以降に計算する次回予定日から適用されます（登録済みの予定日は変わりません）。</p><div class="g2">${Object.entries(S.cfg.cyc).map(([sp,o])=>`<div class="c"><h4>${sp}</h4>${Object.entries(o).map(([t,d])=>`<div class="li"><div class="t"><b>${t}</b></div><input class="in" style="width:90px" type="number" min="7" max="730" value="${d}" data-cyc="${sp}|${t}"> 日</div>`).join('')}</div>`).join('')}
+  <div class="c"><h4>通知タイミング</h4><p class="mute">次回予定日の何日前に通知するか（カンマ区切り）</p><input class="in" id="ndays" value="${S.cfg.notifyDays.join(',')}"><button class="btn" style="margin-top:12px" data-a="saveSched">保存</button></div></div>`}
+function aTpl(){const s=staff();const dr=s.role==='院長・獣医師';const c=myClinic();const hq=s.clinic==='all';
+  const list=L('tpls').filter(t=>hq||t.from===c||t.clinics?.[c]).sort((a,b)=>a.id<b.id?-1:1);
+  return `<p class="mute">通知の文面は獣医師が承認したものだけが配信に使われます。差し込み：{ペット名} {予防} {予定日}</p><table class="stack"><thead><tr><th>名前</th><th>種類</th><th>文面</th><th>状態</th><th>${hq?'採用状況':'この院'}</th><th>操作</th></tr></thead><tbody>${list.map(t=>`<tr><td><b>${esc(t.name)}</b><br><span class="mute">${t.from==='本部'?'本部配布':CL[t.from]||''}</span>${t.ai?'<br><span class="pill ai">AI下書き</span>':''}</td><td>${t.kind}</td><td style="max-width:300px">${esc(t.body)}${UI.ai['chk'+t.id]?`<div class="aibox"><div class="h">AIによる表現チェック（参考）</div>${esc(UI.ai['chk'+t.id])}</div>`:''}</td><td><span class="pill ${t.status==='承認済'?'ok':'warn'}">${t.status}</span>${t.approver?'<br><span class="mute">'+esc(t.approver)+'</span>':''}</td><td>${hq?Object.keys(CL).map(k=>`${sc(k)}：${t.clinics?.[k]||'−'}`).join('<br>'):(t.clinics?.[c]||'−')}</td><td>${dr&&t.status!=='承認済'?`<button class="btn sm ai" data-a="aiCheck" data-id="${t.id}">AIで表現チェック</button> <button class="btn sm" data-a="approve" data-id="${t.id}">承認</button>`:''}${!hq&&t.clinics?.[c]==='未選択'?` <button class="btn sm" data-a="adopt" data-id="${t.id}" data-v="採用">採用</button> <button class="btn sm line" data-a="adopt" data-id="${t.id}" data-v="不採用">不採用</button>`:''}</td></tr>`).join('')}</tbody></table>
+  <div class="c" style="margin-top:14px"><h4>テンプレートを作成</h4><div class="g2"><div><label class="lbl">名前</label><input class="in" data-k="tN" value="${esc(fv('tN'))}" placeholder="例：フィラリア予防（春）"></div><div><label class="lbl">種類</label><select class="in" data-k="tK">${['リマインド','お知らせ'].map(k=>`<option ${k===fv('tK','リマインド')?'selected':''}>${k}</option>`).join('')}</select></div></div><label class="lbl">文面</label><textarea class="in" data-k="tB" placeholder="{ペット名}ちゃんの{予防}の予定日（{予定日}）が近づきました。">${esc(fv('tB'))}</textarea>
+  <div class="aibox" style="white-space:normal"><div class="h">AIで下書きする</div><div class="row"><input class="in" style="flex:1" data-k="tAI" value="${esc(fv('tAI'))}" placeholder="例：春のフィラリア予防開始の案内。やさしい口調で"><button class="btn ai" data-a="aiDraft" >${UI.ai.drafting?'作成中…':'下書きを作成'}</button></div><span class="mute">下書きは承認待ちで保存され、獣医師の承認後に使えます。</span></div>
+  <button class="btn" style="margin-top:8px" data-a="tplNew">作成（承認待ちで保存）</button></div>`}
+function aNews(){const cs=scope();const tp=L('tpls').filter(t=>t.kind==='お知らせ');
+  return `<p class="mute">お知らせは承認済みのテンプレートから配信します。アプリ会員にはプッシュ通知、アプリ未登録の飼い主は電話連絡リストに入ります。</p><div class="c"><label class="lbl">配信先</label><select class="in" data-k="nC">${cs.map(k=>`<option value="${k}" ${fv('nC')===k?'selected':''}>${CL[k]}の会員</option>`).join('')}${cs.length>1?`<option value="all" ${fv('nC')==='all'?'selected':''}>全院の会員</option>`:''}</select>
+  <label class="lbl">テンプレート</label><select class="in" data-k="nT">${tp.map(t=>`<option value="${t.id}" ${t.status!=='承認済'?'disabled':''} ${fv('nT')===t.id?'selected':''}>${esc(t.name)}${t.status!=='承認済'?'（承認待ちのため使えません）':''}</option>`).join('')}</select><button class="btn acc" style="margin-top:12px" data-a="sendNews">配信する</button></div>
+  <h4>配信履歴</h4><table class="stack"><thead><tr><th>日付</th><th>配信先</th><th>件名</th><th>アプリ通知</th><th>既読</th></tr></thead><tbody>${L('news').sort((a,b)=>b.ts-a.ts).map(n=>{const ns=L('notes').filter(x=>x.news===n.id);return `<tr><td>${jd(n.date)}</td><td>${esc(n.to)}</td><td>${esc(n.title)}</td><td class="n">${ns.length}名</td><td class="n">${ns.filter(x=>x.read).length}名</td></tr>`}).join('')||'<tr><td colspan="5" class="mute">まだ配信していません</td></tr>'}</tbody></table>`}
+function stats(){const base={c1:{cur:63,prev:54,reg:44,n:1240},c2:{cur:47,prev:51,reg:31,n:860},c3:{cur:58,prev:49,reg:39,n:1015}};
+  for(const k in base){const appN=L('owners').filter(o=>o.app&&!o.deleted&&isMember(o.id,k)).length;base[k].cur=Math.min(99,base[k].cur+L('res').filter(r=>r.clinic===k&&r.status==='来院'&&r.menu==='予防').length);base[k].notif=[38,21,29][Object.keys(base).indexOf(k)]+L('res').filter(r=>r.clinic===k&&r.src==='通知から').length;base[k].ai=L('res').filter(r=>r.clinic===k&&r.src==='AI相談から').length;base[k].app=appN}return base}
+const TYPES_ST=[['混合ワクチン',61,52],['狂犬病ワクチン',78,74],['フィラリア予防',55,46],['ノミ・ダニ予防',42,40]];
+function aReport(){const st=stats();const cs=scope();const P=UI.reportPrev;const avg=k=>Math.round(cs.reduce((a,c)=>a+st[c][k],0)/cs.length);
+  return `<p class="mute">${today().slice(0,7).replace('-','年')}月・再来院率＝予定日から30日以内に来院した割合（算出期間は未決事項No.3）。導入前のカルテ実績（模擬）に、このモックでの来院登録・予約を加算しています。</p>
+  <div class="kpis"><div class="kpi"><span class="mute">再来院率（平均）</span><b>${avg('cur')}%</b><span class="mute">前年同月 ${avg('prev')}%（${avg('cur')-avg('prev')>=0?'+':''}${avg('cur')-avg('prev')}pt）</span></div><div class="kpi"><span class="mute">アプリ登録率</span><b>${avg('reg')}%</b><span class="mute">目標 40%</span></div><div class="kpi"><span class="mute">通知経由の予約</span><b>${cs.reduce((a,c)=>a+st[c].notif,0)}件</b><span class="mute">AI相談経由 ${cs.reduce((a,c)=>a+st[c].ai,0)}件</span></div></div>
+  <div class="row"><h4 style="margin:6px 0">院別の再来院率</h4><span class="sp"></span><label class="row mute" style="gap:4px"><input type="checkbox" id="togglePrev" ${P?'checked':''}> 前年同月と比べる</label></div>
+  <div class="bars">${cs.map(c=>`<div class="r"><span>${sc(c)}</span><div class="tr"><div class="cur" style="width:${st[c].cur}%"></div>${P?`<div class="prev" style="left:${st[c].prev}%" title="前年同月"></div>`:''}</div><span class="v"><b>${st[c].cur}%</b>${P?` <span class="mute">前年${st[c].prev}%</span> <b style="color:${st[c].cur>=st[c].prev?'var(--ok)':'var(--bad)'}">${st[c].cur>=st[c].prev?'+':''}${st[c].cur-st[c].prev}</b>`:''}</span></div>`).join('')}</div>
+  <p class="mute"><span style="display:inline-block;width:12px;height:12px;background:var(--pri);border-radius:3px"></span> 今月　<span style="display:inline-block;width:3px;height:12px;background:var(--acc)"></span> 前年同月</p>
+  <h4>予防の種類別</h4><table><thead><tr><th>予防</th><th style="text-align:right">今月</th><th style="text-align:right">前年同月</th><th style="text-align:right">差</th></tr></thead><tbody>${TYPES_ST.map(([t,a,b])=>`<tr><td>${t}</td><td class="n">${a}%</td><td class="n">${b}%</td><td class="n">${a-b>=0?'+':''}${a-b}pt</td></tr>`).join('')}</tbody></table>
+  <div class="row" style="margin-top:12px"><button class="btn ai" data-a="aiReport" >${UI.ai.reporting?'要約中…':'AIで要点と打ち手をまとめる'}</button><button class="btn line" data-a="dlReport">CSVで出力</button></div>${UI.ai.report?`<div class="aibox"><div class="h">AIによる要約（参考情報）</div>${esc(UI.ai.report)}</div>`:''}`}
+function aChain(){return `<p class="mute">本部が作ったテンプレートを全院に配布します。配布しても各院の設定は上書きされず、各院が「採用」するかを選びます。</p><div class="c"><h4>テンプレートを全院に配布</h4><select class="in" data-k="chT">${L('tpls').map(t=>`<option value="${t.id}" ${fv('chT')===t.id?'selected':''}>${esc(t.name)}（${t.status}）</option>`).join('')}</select><button class="btn" style="margin-top:10px" data-a="distribute">全院に配布する</button></div>
+  <table class="stack"><thead><tr><th>院</th><th>アプリ会員</th><th>予約枠（診療/予防/トリミング）</th><th>定休</th><th>採用中のテンプレート</th></tr></thead><tbody>${Object.keys(CL).map(k=>`<tr><td><b>${CL[k]}</b></td><td class="n">${L('owners').filter(o=>o.app&&!o.deleted&&isMember(o.id,k)).length}名</td><td>${MENUS.map(m=>S.cfg.caps[k][m]).join(' / ')}</td><td>${S.cfg.closedWd[k].map(i=>WD[i]).join('・')}</td><td>${L('tpls').filter(t=>t.clinics?.[k]==='採用').map(t=>esc(t.name)).join('<br>')}</td></tr>`).join('')}</tbody></table>`}
+const SAMPLE=()=>`飼い主ID,飼い主名,電話番号,ペットID,ペット名,動物種,品種,生年月日,予防種類,実施日
+K-1001,模擬 次郎,090-0000-0101,P-2001,チョコ,犬,柴,2020-05-01,混合ワクチン,${add(today(),-352)}
+K-1001,模擬 次郎,090-0000-0101,P-2001,チョコ,犬,柴,2020-05-01,混合ワクチン,${add(today(),-352)}
+K-1002,見本 三郎,090-0000-0102,P-2002,ルナ,猫,アメショー,2018-02-10,3種混合ワクチン,${add(today(),-340)}
+K-1003,仮名 四郎,090-0000-0103,P-2003,ラビ,うさぎ,ロップ,2022-01-01,混合ワクチン,${add(today(),-30)}
+K-1004,試験 五郎,090-0000-0104,P-2004,ハナ,犬,ミックス,2023-07-07,フィラリア予防,2026/12/05
+K-1005,,090-0000-0105,P-2005,ソラ,猫,雑種,2021-09-09,ノミ・ダニ予防,${add(today(),-20)}`;
+function aCsv(){return `<p class="mute">電子カルテから出力したCSV（飼い主・ペット・予防実施）を取り込みます。取り込み前に形式を検証し、エラー行は理由付きで表示します。同じ飼い主・ペット・予防は重複登録しません。</p><label class="lbl">CSV（サンプル入り。エラー行を含みます）</label><textarea class="in mono" data-k="csvT">${esc(fv('csvT',SAMPLE()))}</textarea><div class="row" style="margin-top:8px"><button class="btn" data-a="csvCheck">検証して取り込む</button><label class="btn line" style="position:relative;overflow:hidden">ファイルを選ぶ<input type="file" accept=".csv,text/csv" id="csvF" style="position:absolute;inset:0;opacity:0"></label></div><div>${UI.csvOut}</div>`}
+function aQr(){const c=myClinic();return `<p class="mute">受付で飼い主に見せるQRです。飼い主がスマホのカメラで読み取ると、アプリが開いて会員登録できます。QRが読めない場合は病院コードを伝えてください。</p><div class="g2">${scope().map(k=>`<div class="c" style="text-align:center"><h4>${CL[k]}</h4><div class="qrw" style="margin:8px auto">${qrSvg(APP_URL+'#join-'+k)}</div><div>病院コード <b style="font-size:18px">${CODE[k]}</b></div></div>`).join('')}</div>`}
+function aLogs(){const ls=L('logs').sort((a,b)=>b.ts-a.ts);return `<p class="mute">データの登録・変更・削除・出力を、利用者・日時・対象・変更前後の値とともに記録します。</p><div class="row"><span class="sp"></span><button class="btn line" data-a="logExport">CSVで出力</button></div><table class="stack"><thead><tr><th>日時</th><th>利用者</th><th>操作</th><th>対象</th><th>変更前</th><th>変更後</th></tr></thead><tbody>${ls.slice(0,300).map(l=>`<tr><td style="white-space:nowrap">${esc(l.at)}</td><td>${esc(l.user)}</td><td>${esc(l.action)}</td><td>${esc(l.target)}</td><td>${esc(l.before)}</td><td>${esc(l.after)}</td></tr>`).join('')||'<tr><td colspan="6" class="mute">まだ記録がありません</td></tr>'}</tbody></table>`}
+function aUsers(){const ss=L('staff').sort((a,b)=>a.id<b.id?-1:1);
+  return `<p class="mute">管理Webの利用者と役割。受付・院長は自院のデータのみ、本部とシステム管理者は全院を扱います。</p><table class="stack"><thead><tr><th>氏名</th><th>メール</th><th>役割</th><th>所属</th><th>多要素認証</th><th>状態</th><th>操作</th></tr></thead><tbody>${ss.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${esc(s.role)}</td><td>${s.clinic==='all'?'全院':sc(s.clinic)}</td><td>${s.mfa?'<span class="pill ok">設定済み</span>':'<span class="pill warn">未設定</span>'}</td><td>${s.lockUntil>Date.now()?'<span class="pill bad">ロック中</span>':'有効'}</td><td>${s.lockUntil>Date.now()?`<button class="btn sm" data-a="unlock" data-id="${s.id}">ロック解除</button> `:''}${s.mfa?`<button class="btn sm line" data-a="mfaReset" data-id="${s.id}">認証をリセット</button>`:''}</td></tr>`).join('')}</tbody></table>
+  <div class="c" style="margin-top:14px"><h4>利用者を追加</h4><div class="g2"><div><label class="lbl">氏名</label><input class="in" data-k="uN" value="${esc(fv('uN'))}"></div><div><label class="lbl">メール</label><input class="in" data-k="uE" value="${esc(fv('uE'))}" type="email"></div><div><label class="lbl">役割</label><select class="in" data-k="uR">${Object.keys(ROLES).map(r=>`<option ${r===fv('uR','受付スタッフ')?'selected':''}>${r}</option>`).join('')}</select></div><div><label class="lbl">所属</label><select class="in" data-k="uC">${[...Object.keys(CL),'all'].map(k=>`<option value="${k}" ${k===fv('uC','c1')?'selected':''}>${k==='all'?'全院':CL[k]}</option>`).join('')}</select></div><div><label class="lbl">初期パスワード（8文字以上）</label><input class="in" data-k="uP" value="${esc(fv('uP'))}" type="password"></div></div><button class="btn" style="margin-top:10px" data-a="addStaff">追加</button></div>
+  <h4>画面ごとの権限</h4><table><thead><tr><th>画面</th>${Object.keys(ROLES).map(r=>`<th>${r}</th>`).join('')}</tr></thead><tbody>${MENU_ADM.map(([k,l])=>`<tr><td>${l}</td>${Object.values(ROLES).map(a=>`<td>${a.includes(k)?'<span class="pill ok">可</span>':'−'}</td>`).join('')}</tr>`).join('')}</tbody></table>`}
+
+// =====================================================================
+// シナリオ操作パネル
+// =====================================================================
+function setupV(where){const msg=B.db&&!B.loaded?'共有データを読み込み中…':'検証データがまだありません。';
+  const inner=`<div class="empty"><h3>${msg}</h3>${B.db&&!B.loaded?'':`<p>シナリオ操作パネルの「初期データを作成」を押すと、テスト用のアカウント・ペット・予約が作られます。</p>${where==='panel'?'':'<button class="btn" data-a="reset" data-v="B">初期データを作成</button>'}`}</div>`;
+  return where==='app'?`<div class="sbar"></div><div class="abody">${inner}</div>`:`<div style="padding:20px">${inner}</div>`}
+function pnlView(){
+  if(!S.cfg)return `<h4>検証データ</h4>${B.db&&!B.loaded?'<p class="mute">共有データを読み込み中…</p>':`<p>まだ検証データがありません。</p><button class="btn w" data-a="reset" data-v="B">初期データを作成（シナリオB）</button>`}`;
+  const nt=nextTrigger();const off=diff(realToday(),today());
+  return `<h4>模擬日付（日付の経過）</h4><div class="big">${jd(today())}</div><div class="mute">${off?`実際の日付より ${off} 日進んでいます`:'実際の日付と同じです'}</div><div class="row" style="margin-top:6px"><button class="btn sm" data-a="adv" data-n="1">＋1日</button><button class="btn sm" data-a="adv" data-n="7">＋7日</button><button class="btn sm" data-a="adv" data-n="30">＋30日</button>${nt?`<button class="btn sm acc" data-a="adv" data-n="${nt.n}">次の通知日まで（${jd(nt.d)}）</button>`:''}</div>
+  <h4>外部システム・病院の出来事</h4>
+  <button class="btn sm ghost w" data-a="evCancel">電話の飼い主が予約を取り消す（キャンセル待ちに通知）</button>
+  <button class="btn sm ghost w" data-a="evExt">予約サービスから予約を受信（REQ-021）</button>
+  <button class="btn sm ghost w" data-a="evTerms">利用規約を改訂する（再同意）</button>
+  <button class="btn sm ghost w" data-a="evBeacon">来店検知：ログイン中の飼い主が来院（ビーコン）</button>
+  <h4>テスト用アカウント</h4><table class="acct"><tbody>
+  <tr><td colspan="3"><b>飼い主アプリ</b>（パスワード mock1234）</td></tr>${L('owners').filter(o=>o.app&&!o.deleted&&o.salt&&['o-demo','o-sakura'].includes(o.id)).map(o=>`<tr><td>${esc(o.name)}</td><td colspan="2">${esc(o.email)}</td></tr>`).join('')}<tr><td colspan="3" class="mute">自分で会員登録したアカウントも使えます</td></tr>
+  <tr><td colspan="3" style="padding-top:8px"><b>管理Web</b>（パスワード admin1234）</td></tr>${L('staff').sort((a,b)=>a.id<b.id?-1:1).map(s=>`<tr><td>${esc(s.role)}</td><td>${esc(s.email)}</td><td><span style="white-space:nowrap">${s.mfa?'MFA済':'<span class="mute">MFA未</span>'}</span></td></tr>`).join('')}</tbody></table>
+  <p class="mute">多要素認証のコードは、ログイン画面に出る「認証アプリ（モック）」のコードを使います。</p><button class="btn sm line w" data-a="unlockAll">管理Webのロックをすべて解除（30分経過したことにする）</button>
+  <h4>検証データの初期化（REQ-026）</h4><select class="in" id="scSel"><option value="A">A：初めてアプリを使う（会員登録・同意・通知許可・QR）</option><option value="B" selected>B：予防リマインドから予約</option><option value="C">C：満枠とキャンセル待ち</option><option value="D">D：本部の比較レポート</option></select><button class="btn sm w" style="margin-top:6px" data-a="reset">このシナリオの初期データに戻す</button>
+  <h4>送信ログ（通知・外部連携）</h4><div class="log">${L('ext').sort((a,b)=>b.ts-a.ts).slice(0,60).map(l=>`<div>${esc(l.d)} ${esc(l.msg)}</div>`).join('')||'<div class="mute">まだありません</div>'}</div>
+  <h4>集まった指摘（${L('fb').length}件）</h4><div class="log">${L('fb').sort((a,b)=>b.ts-a.ts).map(f=>`<div><b>${esc(f.screen)}</b> ${esc(f.kind)}：${esc(f.text)}<br><span class="mute">${esc(f.at)}・${esc(f.device)}${f.shot?'・画像あり':''}</span>${f.shot&&/^data:image\/jpeg;base64,/.test(f.shot)?`<br><img src="${f.shot}" alt="" style="max-width:140px;border-radius:6px;margin-top:4px">`:''}</div>`).join('')||'<div class="mute">右下の「指摘を送る」から送れます</div>'}</div>
+  ${L('fb').length?`<button class="btn sm line w" style="margin-top:6px" data-a="fbCsv">指摘をCSVで出力</button>`:''}
+  <h4>このモックについて</h4><p class="mute">データはこのブラウザの中だけに保存される模擬データです（外部のサーバーやAIには接続していません）。別のタブで開いても同じデータを使います。</p>`;
+}
+function nextTrigger(){let best=null;for(const r of L('recs')){const p=petOf(r.pet);if(!p||!S.owners[p.owner]?.app||!isMember(p.owner,r.clinic))continue;for(const d of S.cfg.notifyDays){const t=add(r.next,-d);if(t>today()&&!S.sent[`${r.id}_${r.next}_${d}`]&&(!best||t<best))best=t}}return best?{d:best,n:diff(today(),best)}:null}
+
+// =====================================================================
+// 描画（入力中の欄は書き換えない）
+// =====================================================================
+const dirty=new Set();let rq=0;
+function sched(){if(!rq)rq=requestAnimationFrame(()=>{rq=0;render()})}
+function paneBusy(el){const a=document.activeElement;return a&&el.contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!['file','checkbox','date','number'].includes(a.type)}
+function renderPane(el,fn){if(paneBusy(el)){dirty.add(el.id);return}const top=el.querySelector('.abody,.acont')?.scrollTop;el.innerHTML=fn();const b=el.querySelector('.abody,.acont');if(b&&top)b.scrollTop=top;drawBarcodes(el);dirty.delete(el.id)}
+function renderApp(){renderPane($('screen'),appView)}
+function render(){checkIncoming();renderPane($('screen'),appView);renderPane($('adm'),admView);renderPane($('pnl'),pnlView);$('clock').textContent=`日付 ${jd(today())}`;$('sync').textContent='モックデータ'}
+document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty.size&&!['screen','adm','pnl'].some(id=>dirty.has(id)&&paneBusy($(id))))render()},150));
+
+function route(){const h=(location.hash||'#app').slice(1);const jm=h.match(/^join-(c\d)$/);if(jm&&CL[jm[1]]){UI.pendingJoin=jm[1];try{history.replaceState(null,'','#app')}catch(e){}}const t=['app','admin','panel'].includes(h)?h:'app';document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.tab===t));$('colApp').classList.toggle('show',t==='app');$('colAdmin').classList.toggle('show',t==='admin');$('colPanel').classList.toggle('show',t==='panel');sched()}
+addEventListener('hashchange',route);
+
+// =====================================================================
+// 操作
+// =====================================================================
+function goApp(k){UI.sheet='';UI.rvMsg='';if(k==='reserve'&&!UI.keepRv)UI.rv={};UI.keepRv=false;UI.app=k;renderApp();if(k==='ai')scrollChat()}
+function joinClinic(c){const o=me();if(!o||isMember(o.id,c)){toast(`${CL[c]}には登録済みです`);UI.app='card';renderApp();return}
+  const no=`00${String(10+Math.floor(Math.random()*89))}-${1000+Math.floor(Math.random()*8999)}`;put('owners',{...o,members:[...(o.members||[]),{clinic:c,no,at:today()}]});ext(`${CL[c]}：${o.name} 様がアプリで会員登録`);notify(o.id,{title:CL[c],body:'会員登録が完了しました。診察券がアプリに入りました。',kind:'お知らせ'});UI.app='card';sched()}
+async function dl(filename,data){const txt=String(data).replace(/^\ufeff/,'');$('modalRoot').innerHTML=`<div class="modal"><div><h3 class="rnd" style="margin-top:0">${esc(filename)} を出力しました</h3><p class="mute">出力した内容</p><pre style="max-height:320px;overflow:auto;background:var(--bg);padding:10px;border-radius:10px;font-size:12px;white-space:pre-wrap">${esc(txt.slice(0,5000))}</pre><div class="row"><button class="btn" id="dlCopy">内容をコピー</button><button class="btn line" id="dlX">閉じる</button></div></div></div>`;$('dlX').onclick=()=>$('modalRoot').innerHTML='';$('dlCopy').onclick=()=>{try{navigator.clipboard.writeText(txt).then(()=>toast('コピーしました'),()=>toast('コピーできませんでした'))}catch(e){toast('コピーできませんでした')}};return true}
+const csvq=a=>a.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(',');
+function icsOf(r){const d=r.date.replace(/-/g,''),t=r.time.replace(':','');const e=(()=>{const[h,m]=r.time.split(':').map(Number);const x=h*60+m+30;return String(Math.floor(x/60)).padStart(2,'0')+String(x%60).padStart(2,'0')})();return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//sakura-vet//mock//JA','BEGIN:VEVENT',`UID:${r.id}@sakura-vet.example`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z`,`DTSTART;TZID=Asia/Tokyo:${d}T${t}00`,`DTEND;TZID=Asia/Tokyo:${d}T${e}00`,`SUMMARY:${CL[r.clinic]} ${r.menu}${r.detail?'（'+r.detail+'）':''}`,`LOCATION:${CL[r.clinic]}`,`DESCRIPTION:${petOf(r.pet)?.name||''} 変更・取消はアプリから`,'BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:予約の2時間前です','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')}
+
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='csvF'&&t.files[0])t.files[0].text().then(x=>{FORM.csvT=x;render()});
+  if(t.id==='qrFile'&&t.files[0]){const m=$('qrMsg');if(m)m.innerHTML='<div class="alert">読み取り中…</div>';decodeQR(t.files[0]).then(txt=>{const jm=txt&&txt.match(/join-(c\d)/);if(jm&&CL[jm[1]])joinClinic(jm[1]);else if($('qrMsg'))$('qrMsg').innerHTML=`<div class="alert bad">${txt?'さくら動物病院の登録用QRではありません':'QRコードが見つかりませんでした。QR全体が写るように撮り直してください'}</div>`}).catch(()=>{if($('qrMsg'))$('qrMsg').innerHTML='<div class="alert bad">画像を読み取れませんでした</div>'})}
+  if(t.id==='admDate'&&t.value){UI.admDate=t.value;UI.visitRes=null;render()}
+  if(t.id==='togglePrev'){UI.reportPrev=t.checked;render()}
+  if(t.dataset.a2==='rerender'){delete FORM.phP;setTimeout(render,0)}
+});
+document.addEventListener('input',e=>{if(e.target.id==='ownerQ'){UI.ownerQ=e.target.value;clearTimeout(UI.oq);UI.oq=setTimeout(()=>{const el=$('adm');const pos=e.target.selectionStart;el.innerHTML=admView();const i=$('ownerQ');if(i){i.focus();i.setSelectionRange(pos,pos)}},250)}});
+document.addEventListener('keydown',e=>{if(e.target.id==='aiIn'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();aiSend(e.target.value)}});
+
+document.addEventListener('click',async e=>{
+  const g=e.target.closest('[data-go]');if(g){goApp(g.dataset.go);return}
+  const m=e.target.closest('[data-adm]');if(m){UI.adm=m.dataset.adm;UI.csvOut='';UI.visitRes=null;UI.clMsg='';render();return}
+  const b=e.target.closest('[data-a]');if(!b||b.tagName==='INPUT'||b.tagName==='SELECT')return;
+  const a=b.dataset.a,id=b.dataset.id;const o=me();const s=staff();
+  const A={
+    // ---- 飼い主：認証 ----
+    auth(){UI.auth=b.dataset.v;UI.authErr=null;renderApp()},
+    async signup(){const n=fv('suN').trim(),em=fv('suE').trim().toLowerCase(),p=fv('suP'),p2=fv('suP2');const er=[];if(!n)er.push('お名前を入力してください');if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))er.push('メールアドレスの形式が正しくありません');else if(L('owners').some(x=>x.email===em&&!x.deleted))er.push('このメールアドレスは登録済みです。ログインしてください');if(p.length<8)er.push('パスワードは8文字以上にしてください');else if(p!==p2)er.push('確認用のパスワードが一致しません');if(!fv('suOK'))er.push('利用規約とプライバシーポリシーへの同意が必要です');
+      if(er.length){UI.authErr=er;renderApp();return}const salt=uid('');const id=uid('o');put('owners',{id,name:n,email:em,phone:'',app:true,salt,pw:await hashPw(p,salt),consentVer:S.cfg.termsVer,notif:'unset',deleteAt:null,deleted:false,members:[],createdAt:today()});sess.owner=id;saveSess();clr('suN','suE','suP','suP2','suOK');UI.authErr=null;UI.seen=null;UI.app='home';UI.chat=[];ext(`新規会員登録：${n} 様`);render()},
+    async login(){const em=fv('liE','demo@example.com').trim().toLowerCase(),p=fv('liP','mock1234');const x=L('owners').find(o=>o.email===em&&!o.deleted&&o.salt);if(!x||await hashPw(p,x.salt)!==x.pw){UI.authErr=['メールアドレスまたはパスワードが違います'];renderApp();return}sess.owner=x.id;saveSess();clr('liP');UI.authErr=null;UI.seen=null;UI.app='home';UI.chat=[];render()},
+    logoutOwner(){sess.owner=null;saveSess();UI.app='home';UI.auth='welcome';UI.rv={};UI.chat=[];UI.push=null;UI.seen=null;UI.sheet='';Object.keys(FORM).filter(k=>/^(su|li|pa|ai|cl)/.test(k)).forEach(k=>delete FORM[k]);render();toast('ログアウトし、この端末の認証情報と表示データを消去しました')},
+    reconsent(){if(!fv('reOK')){toast('同意にチェックしてください');return}clr('reOK');put('owners',{...o,consentVer:S.cfg.termsVer})},
+    askNotif(){UI.osd=true;renderApp()},
+    async osd(){UI.osd=false;let v=b.dataset.v;put('owners',{...o,notif:v});toast(v==='granted'?'通知を許可しました':'通知はオフです。お知らせ一覧で同じ内容を確認できます')},
+    notifOn(){UI.osd=true;put('owners',{...o,notif:'unset'})},
+    notifOff(){put('owners',{...o,notif:'denied'})},
+    delAsk(){UI.sheet=`<div class="sheet"><div><h3 class="rnd">アカウントを削除しますか</h3><p>削除を申請すると、<b>30日以内</b>に飼い主情報・ペット・予約・予防の記録をすべて削除し、登録メール宛に完了をお知らせします。申請後もしばらくは取り消せます。</p><button class="btn bad w" data-a="delDo">削除を申請する</button><div style="height:8px"></div><button class="btn line w" data-a="sheetX">やめる</button></div></div>`;renderApp()},
+    sheetX(){UI.sheet='';renderApp()},
+    delDo(){UI.sheet='';const d=add(today(),30);put('owners',{...o,deleteAt:d});ext(`${o.name} 様のアカウント削除申請を受付（期限 ${jd(d)}）`);toast('削除を申請しました')},
+    undoDel(){put('owners',{...o,deleteAt:null})},
+    scan(){UI.scanning=true;renderApp();setTimeout(()=>{UI.scanning=false;joinClinic(fv('scanC','c1'))},1800)},
+    codeJoin(){const v=fv('clCode').trim().toUpperCase();const c=Object.keys(CODE).find(k=>CODE[k]===v);if(!c){toast('病院コードが見つかりません');return}clr('clCode');joinClinic(c)},
+    pet(){UI.petSel=id;goApp('pet')},
+    form(){FORM[b.dataset.k]=b.dataset.v;renderApp()},
+    petAdd(){const n=fv('paN').trim(),d=fv('paD');const er=[];if(!n)er.push('名前を入力してください');if(!d)er.push('生年月日を入力してください');else if(d>today())er.push('生年月日に未来の日付は入力できません');if(er.length){UI.petErr=er;renderApp();return}UI.petErr=null;put('pets',{id:uid('p'),owner:o.id,name:n,sp:fv('paS','犬'),breed:fv('paB').trim()||'未登録',birth:d});clr('paN','paB','paD','paS');goApp('pets');toast('ペットを登録しました')},
+    rv(){const k=b.dataset.k;UI.rv[k]=b.dataset.v;if(['clinic','menu','date'].includes(k))UI.rv.time=null;UI.rvMsg='';renderApp()},
+    book(){const v=UI.rv;if(!v.pet){UI.rvMsg='<div class="alert bad">ペットを登録してください</div>';renderApp();return}if(!v.time){UI.rvMsg='<div class="alert bad">時間を選んでください</div>';renderApp();return}
+      if(full(v.clinic,v.date,v.time,v.menu,v.edit)){const al=L('wait').some(w=>w.owner===o.id&&w.clinic===v.clinic&&w.date===v.date&&w.time===v.time&&w.menu===v.menu);UI.rvMsg=`<div class="alert"><b>${jd(v.date)} ${v.time} は満枠です。</b><br>キャンセル待ちに登録すると、空きが出たときに登録順でお知らせします。${al?'<br><b>登録済みです。</b>':`<br><button class="btn sm acc" style="margin-top:6px" data-a="wait">キャンセル待ちに登録</button>`}</div>`;renderApp();return}
+      const det=v.menu==='予防'?v.detail:'';
+      if(v.edit){const r=S.res[v.edit];const old={...r};put('res',{...r,date:v.date,time:v.time,menu:v.menu,pet:v.pet,detail:det,clinic:v.clinic});if(old.date!==v.date||old.time!==v.time||old.menu!==v.menu)releaseSlot(old,'予約の変更');notify(o.id,{title:'予約を変更しました',body:`${CL[v.clinic]} ${jd(v.date)} ${v.time} ${v.menu}`,kind:'予約'})}
+      else{const r={id:uid('v'),owner:o.id,pet:v.pet,date:v.date,time:v.time,menu:v.menu,detail:det,clinic:v.clinic,status:'予約',src:v.from?'通知から':'アプリ',ts:Date.now()};put('res',r);notify(o.id,{title:'予約が確定しました',body:`${CL[r.clinic]} ${jd(r.date)} ${r.time} ${r.menu}${det?'（'+det+'）':''}・${petOf(r.pet).name}`,kind:'予約'})}
+      UI.rv={};goApp('myres')},
+    wait(){const v=UI.rv;put('wait',{id:uid('w'),owner:o.id,clinic:v.clinic,date:v.date,time:v.time,menu:v.menu,ts:Date.now(),at:`${today()} ${hm()}`});toast('キャンセル待ちに登録しました');goApp('myres')},
+    unwait(){del('wait',id)},
+    editRes(){const r=S.res[id];UI.rv={clinic:r.clinic,menu:r.menu,pet:r.pet,date:r.date,time:r.time,detail:r.detail,edit:r.id};UI.keepRv=true;goApp('reserve')},
+    cancelRes(){const r=S.res[id];put('res',{...r,status:'取消'});releaseSlot(r,`${o.name} 様が取消`);toast('予約を取り消しました')},
+    ics(){const r=S.res[id];if(r)toast(`カレンダーに「${jd(r.date)} ${r.time} ${r.menu}」を追加しました`)},
+    openNote(){const n=S.notes[id];if(!n)return;UI.push=null;if(!n.read)put('notes',{...n,read:true});if(n.link){UI.rv={...n.link,pet:n.link.pet||petsOf(o.id)[0]?.id,from:true};UI.keepRv=true;goApp('reserve')}else goApp('inbox')},
+    readAll(){L('notes').filter(n=>n.owner===o.id&&!n.read).forEach(n=>put('notes',{...n,read:true}))},
+    // ---- AI相談 ----
+    aiAsk(){aiSend(b.dataset.v)},aiSend(){aiSend($('aiIn')?.value)},aiStop(){UI.stop=true},
+    propOk(){const m=UI.chat.find(x=>x.prop?.id===id);const p=m?.prop;if(!p||p.done)return;if(full(p.clinic,p.date,p.time,p.menu)||isClosed(p.clinic,p.date)){p.done='直前に枠が埋まったため予約できませんでした。別の時間をお選びください。';renderApp();return}
+      const r={id:uid('v'),owner:o.id,pet:p.pet,date:p.date,time:p.time,menu:p.menu,detail:p.detail,clinic:p.clinic,status:'予約',src:'AI相談から',ts:Date.now()};put('res',r);notify(o.id,{title:'予約が確定しました',body:`${CL[r.clinic]} ${jd(r.date)} ${r.time} ${r.menu}${r.detail?'（'+r.detail+'）':''}・${petOf(r.pet).name}`,kind:'予約'});p.done='予約が確定しました。「予約一覧」で確認・変更できます。';UI.chat.push({role:'user',content:'（確認カードで予約を確定しました）',show:'この内容で予約する'});renderApp();scrollChat()},
+    propNo(){const m=UI.chat.find(x=>x.prop?.id===id);if(m){m.prop.done='予約はしませんでした。';renderApp()}},
+    // ---- 管理Web ----
+    async alogin(){const em=fv('aE','uketsuke@sakura.example').trim().toLowerCase();const x=L('staff').find(t=>t.email===em);UI.admErr='';
+      if(x&&x.lockUntil>Date.now()){UI.admErr=`パスワードを5回続けて誤ったため、アカウントをロックしています（解除予定 ${new Date(x.lockUntil).toTimeString().slice(0,5)}）。システム管理者に解除を依頼できます。`;render();return}
+      if(!x||await hashPw(fv('aP','admin1234'),x.salt)!==x.pw){if(x){const f=(x.fails||0)+1;put('staff',f>=5?{...x,fails:0,lockUntil:Date.now()+30*60e3}:{...x,fails:f});UI.admErr=f>=5?'パスワードを5回続けて誤ったため、30分間ロックしました。':`メールアドレスまたはパスワードが違います（${f}/5回）`}else UI.admErr='メールアドレスまたはパスワードが違います';render();return}
+      put('staff',{...x,fails:0});sess.staff=x.id;sess.mfa=false;saveSess();clr('aP');UI.newSecret=null;render()},
+    async mfaSetup(){if(!await totpOk(UI.newSecret,fv('mfaS'))){UI.admErr='コードが違います。認証アプリの最新のコードを入力してください';render();return}put('staff',{...s,mfa:UI.newSecret});sess.mfa=true;UI.otp=null;saveSess();clr('mfaS');UI.admErr='';UI.newSecret=null;if(!ROLES[s.role].includes(UI.adm))UI.adm=ROLES[s.role][0];alog('多要素認証の設定',s.email,'未設定','設定済み')},
+    async mfa(){if(!await totpOk(s.mfa,fv('mfa'))){UI.admErr='コードが違います';render();return}sess.mfa=true;UI.otp=null;saveSess();clr('mfa');UI.admErr='';if(!ROLES[s.role].includes(UI.adm))UI.adm=ROLES[s.role][0];alog('ログイン','管理Web','','多要素認証で成功')},
+    alogout(){UI.otp=null;sess.staff=null;sess.mfa=false;saveSess();UI.admErr='';UI.newSecret=null;render()},
+    pickStaff(){FORM.aE=b.dataset.v;FORM.aP='admin1234';UI.admErr='';render()},
+    otpFill(){FORM[$('mfaS')?'mfaS':'mfa']=UI.otp;render()},
+    unlockAll(){L('staff').forEach(x=>{if(x.fails||x.lockUntil)put('staff',{...x,fails:0,lockUntil:0})});toast('ロックを解除しました')},
+    admDay(){const n=+b.dataset.n;UI.admDate=n?add(UI.admDate||today(),n):today();UI.visitRes=null;render()},
+    visit(){UI.visitRes=id;render()},visitX(){UI.visitRes=null;render()},
+    visitOk(){const r=S.res[id];const done=[...document.querySelectorAll('.vt:checked')].map(x=>x.value);const p=petOf(r.pet);put('res',{...r,status:'来院'});
+      for(const t of done){if(!p)break;const cyc=S.cfg.cyc[p.sp][t];const ex=L('recs').find(x=>x.pet===p.id&&x.type===t);const nx=add(today(),cyc);if(ex){alog('予防記録の更新',`${p.name}・${t}`,`実施${ex.date}／次回${ex.next}`,`実施${today()}／次回${nx}`);put('recs',{...ex,date:today(),next:nx,clinic:r.clinic})}else{put('recs',{id:uid('r'),pet:p.id,type:t,date:today(),next:nx,clinic:r.clinic});alog('予防記録の登録',`${p.name}・${t}`,'',`次回${nx}`)}}
+      alog('来院登録',`${oName(r.owner)}・${r.time}`,'予約','来院');UI.visitRes=null;toast(done.length?`来院を登録し、次回予定日を計算しました（${done.join('、')}）`:'来院を登録しました')},
+    noshow(){const r=S.res[id];put('res',{...r,status:'未来院'});alog('未来院登録',`${oName(r.owner)}・${r.time}`,'予約','未来院')},
+    phoneBook(){const c=myClinic();const ow=fv('phO',L('owners').find(x=>isMember(x.id,c))?.id),pe=fv('phP',petsOf(ow)[0]?.id),d=fv('phD',add(today(),1)),t=fv('phT',TIMES[0]),mn=fv('phM','予防');if(!ow||!pe){toast('飼い主とペットを選んでください');return}if(d<today()){toast('過去の日付には登録できません');return}if(isClosed(c,d)){toast('休診日です');return}if(full(c,d,t,mn)){toast('その枠は満枠です');return}
+      put('res',{id:uid('v'),owner:ow,pet:pe,date:d,time:t,menu:mn,detail:mn==='予防'?(fv('phX')||Object.keys(S.cfg.cyc[petOf(pe).sp])[0]):'',clinic:c,status:'予約',src:'電話',ts:Date.now()});alog('電話予約の登録',`${oName(ow)}・${d} ${t}`,'',mn);notify(ow,{title:'予約が確定しました',body:`${CL[c]} ${jd(d)} ${t} ${mn}（お電話で承りました）`,kind:'予約'});clr('phX');toast('予約を登録しました')},
+    ownerSel(){UI.ownerSel=id;alog('飼い主情報の閲覧',oName(id),'','');render()},
+    saveSlots(){const c=myClinic();const before=JSON.stringify(S.cfg.caps[c])+' 定休'+S.cfg.closedWd[c].map(i=>WD[i]).join('');const caps={...S.cfg.caps,[c]:{...S.cfg.caps[c]}};document.querySelectorAll('[data-cap]').forEach(i=>caps[c][i.dataset.cap]=Math.max(0,+i.value||0));const wd={...S.cfg.closedWd,[c]:[...document.querySelectorAll('[data-wd]:checked')].map(i=>+i.dataset.wd)};putCfg({caps,closedWd:wd});alog('予約枠の変更',CL[c],before,JSON.stringify(caps[c])+' 定休'+wd[c].map(i=>WD[i]).join(''));toast('予約枠を保存しました')},
+    close(){const c=myClinic(),d=fv('clD');if(!d){toast('日付を選んでください');return}const rs=L('res').filter(r=>r.clinic===c&&r.date===d&&r.status==='予約');
+      if(rs.length&&b.dataset.force!=='1'){UI.clMsg=`<div class="alert"><b>${jd(d)}には既存の予約が${rs.length}件あります。</b>休診にする場合は、次の飼い主へ連絡してください。<table style="margin:6px 0"><tbody>${rs.map(r=>`<tr><td>${r.time}</td><td>${esc(oName(r.owner))}</td><td>${esc(r.menu)}</td><td>${S.owners[r.owner]?.app?'アプリへ通知':'電話 '+esc(S.owners[r.owner]?.phone||'')}</td></tr>`).join('')}</tbody></table><button class="btn sm acc" data-a="close" data-force="1">休診にして、アプリ会員へ連絡を送る</button></div>`;render();return}
+      putCfg({closed:{...S.cfg.closed,[c]:[...(S.cfg.closed[c]||[]),d].sort()}});rs.forEach(r=>notify(r.owner,{title:`${CL[c]}｜休診のご連絡`,body:`${jd(d)}は休診となりました。ご予約（${r.time} ${r.menu}）の変更をお願いします。`,kind:'お知らせ',link:{clinic:c,menu:r.menu,pet:r.pet}}));alog('休診日の追加',CL[c],'',d);clr('clD');UI.clMsg=''},
+    unclose(){const c=myClinic();putCfg({closed:{...S.cfg.closed,[c]:S.cfg.closed[c].filter(x=>x!==b.dataset.d)}});alog('休診日の解除',CL[c],b.dataset.d,'')},
+    saveSched(){const cyc=clone(S.cfg.cyc);document.querySelectorAll('[data-cyc]').forEach(i=>{const[sp,t]=i.dataset.cyc.split('|');const v=Math.max(7,+i.value||cyc[sp][t]);if(v!==cyc[sp][t]){alog('予防周期の変更',`${sp}・${t}`,cyc[sp][t]+'日',v+'日');cyc[sp][t]=v}});const nd=$('ndays').value.split(/[,、\s]+/).map(Number).filter(n=>n>0&&n<=60).sort((a,b)=>b-a);if(nd.length&&nd.join()!==S.cfg.notifyDays.join())alog('通知タイミングの変更','全体',S.cfg.notifyDays.join(','),nd.join(','));putCfg({cyc,notifyDays:nd.length?nd:S.cfg.notifyDays});toast('保存しました。次の来院登録から新しい周期を使います')},
+    approve(){const t=S.tpls[id];put('tpls',{...t,status:'承認済',approver:s.name});alog('テンプレート承認',t.name,'承認待ち','承認済')},
+    adopt(){const t=S.tpls[id];const c=myClinic();put('tpls',{...t,clinics:{...t.clinics,[c]:b.dataset.v}});alog('配布テンプレートの採否',t.name,'未選択',b.dataset.v)},
+    tplNew(){const n=fv('tN').trim(),bd=fv('tB').trim();if(!n||!bd){toast('名前と文面を入力してください');return}const hq=s.clinic==='all';put('tpls',{id:uid('t'),name:n,kind:fv('tK','リマインド'),body:bd,status:'承認待ち',approver:'',clinics:hq?{}:{[s.clinic]:'採用'},from:hq?'本部':s.clinic,ai:!!UI.ai.draftUsed});alog('テンプレート作成',n,'','承認待ち');clr('tN','tB','tAI');UI.ai.draftUsed=false;toast('承認待ちで保存しました。院長・獣医師が承認すると使えます')},
+    async aiDraft(){if(UI.ai.drafting)return;const req=fv('tAI').trim();const kind=fv('tK','リマインド');UI.ai.drafting=true;render();await sleep(1200+Math.random()*800);
+      const D=[[/フィラリア/,'フィラリア予防のご案内','{ペット名}ちゃんのフィラリア予防の時期になりました（予定日 {予定日}）。蚊が出る季節の前に、アプリから予約しておくと安心です。'],[/ノミ|ダニ/,'ノミ・ダニ予防のご案内','{ペット名}ちゃんの{予防}の予定日（{予定日}）が近づいています。暖かい日が続く時期は、忘れずに続けていきましょう。ご予約はアプリからどうぞ。'],[/休診|年末|年始|お盆|連休/,'休診のお知らせ','誠に勝手ながら、下記の期間は休診とさせていただきます。お薬やフードのご用意はお早めにお願いいたします。ご不便をおかけしますが、よろしくお願いいたします。'],[/キャンペーン|割引|トリミング|シャンプー/,'トリミングのご案内','季節の変わり目は毛が抜けやすい時期です。トリミングのご予約を受け付けています。空き状況はアプリの予約画面からご確認いただけます。'],[/ワクチン|混合|狂犬病/,'ワクチン接種のご案内','{ペット名}ちゃんの{予防}の時期が近づいています（予定日 {予定日}）。体調のよい日にご来院ください。ご予約はアプリから受け付けています。']];
+      const hit=D.find(d=>d[0].test(req))||(kind==='お知らせ'?[null,'病院からのお知らせ','いつもご来院ありがとうございます。'+(req?req.replace(/[。.]?$/,'。'):'')+'ご不明な点は受付までお気軽にお問い合わせください。']:[null,'予防のご案内','{ペット名}ちゃんの{予防}の予定日（{予定日}）が近づいてきました。アプリからご予約いただけます。ご来院をお待ちしています。']);
+      FORM.tN=hit[1];FORM.tB='';UI.ai.draftUsed=true;await streamTo(hit[2],x=>{FORM.tB=x;const ta=document.querySelector('textarea[data-k=tB]');if(ta)ta.value=x;const ti=document.querySelector('input[data-k=tN]');if(ti)ti.value=hit[1]});
+      UI.ai.drafting=false;render();toast('AIの下書きを入れました。内容を確認して保存してください')},
+    async aiCheck(){const t=S.tpls[id];UI.ai['chk'+id]='チェック中…';render();await sleep(900+Math.random()*700);
+      const b2=t.body;const pts=[];const bad=[[/必ず|絶対/,'「必ず」「絶対」は効果を約束する表現に見えるため、言い換えをおすすめします'],[/治[るりせ]|完治|効きます|防げます/,'効果を断定する表現があります（医療的な判断に見えるおそれ）'],[/危険|命に|手遅れ|重症/,'不安をあおる表現があります'],[/受診が必要|すぐに来院|すぐ受診/,'受診の要否を判断しているように読めます']];
+      for(const [re2,msg] of bad)if(re2.test(b2))pts.push('・'+msg);
+      const ph=(b2.match(/\{(.+?)\}/g)||[]);const unknown=ph.filter(x=>!['{ペット名}','{予防}','{予定日}'].includes(x));
+      pts.push(ph.length?`・差し込み項目 ${ph.join(' ')} を使っています${unknown.length?`。${unknown.join(' ')} は使えない項目です`:'（問題なし）'}`:(t.kind==='リマインド'?'・リマインドですが差し込み項目がありません。{ペット名}や{予定日}を入れると伝わりやすくなります':'・差し込み項目は使っていません（お知らせなので問題なし）'));
+      if(b2.length>140)pts.push('・文章がやや長めです（通知では120字程度までが読みやすい目安）');
+      const ng=pts.some(x=>/おすすめ|断定|あおる|判断|使えない/.test(x));
+      const out=`${pts.join('\n')}\n総合：${ng?'要修正':'問題なし'}${ng?'\n修正案：効果や判断を言い切らず「〜の時期です」「ご相談ください」とやわらかく伝える表現にしましょう。':''}`;
+      await streamTo(out,x=>{UI.ai['chk'+id]=x;render()},4,28);},
+    sendNews(){const t=S.tpls[fv('nT',L('tpls').find(x=>x.kind==='お知らせ'&&x.status==='承認済')?.id)];if(!t||t.status!=='承認済'){toast('承認されていないテンプレートは配信できません');return}const to=fv('nC',scope()[0]);const cs=to==='all'?Object.keys(CL):[to];const nid=uid('nw');let cnt=0;
+      for(const o2 of L('owners').filter(x=>!x.deleted&&cs.some(c=>isMember(x.id,c)))){cnt++;if(o2.app)put('notes',{id:uid('n'),owner:o2.id,date:today(),ts:Date.now(),read:false,link:null,news:nid,title:`${CL[cs.find(c=>isMember(o2.id,c))]}｜${t.name}`,body:t.body,kind:'お知らせ'});else ext(`${o2.name} 様（アプリ未登録）を電話連絡リストに追加：${t.name}`)}
+      put('news',{id:nid,date:today(),ts:Date.now(),to:to==='all'?'全院':CL[to],title:t.name,count:cnt});alog('お知らせ配信',t.name,'',to==='all'?'全院':CL[to]);toast(`配信しました（対象 ${cnt}名）`)},
+    async aiReport(){if(UI.ai.reporting)return;const st=stats();const cs=scope();UI.ai.reporting=true;UI.ai.report='';render();await sleep(1500+Math.random()*1000);
+      const avg=k=>Math.round(cs.reduce((a,c)=>a+st[c][k],0)/cs.length);const dlt=avg('cur')-avg('prev');
+      const down=cs.filter(c=>st[c].cur<st[c].prev);const best=[...cs].sort((a,b)=>(st[b].cur-st[b].prev)-(st[a].cur-st[a].prev))[0];const lowReg=[...cs].sort((a,b)=>st[a].reg-st[b].reg)[0];
+      const worstT=[...TYPES_ST].sort((a,b)=>(a[1]-a[2])-(b[1]-b[2]))[0];
+      const out=`①全体の傾向\n再来院率の平均は${avg('cur')}%で、前年同月から${dlt>=0?'+':''}${dlt}ポイントです。${sc(best)}の伸び（${st[best].cur-st[best].prev>=0?'+':''}${st[best].cur-st[best].prev}pt）が全体を押し上げています。\n\n②注意が必要な院\n${down.length?down.map(c=>`${sc(c)}は前年を${st[c].prev-st[c].cur}pt下回っています。アプリ登録率が${st[c].reg}%と低く、通知が届く飼い主が少ないことが一因と考えられます。`).join('\n'):`前年を下回った院はありません。ただし${sc(lowReg)}はアプリ登録率が${st[lowReg].reg}%と最も低く、伸びしろがあります。`}\n予防の種類別では「${worstT[0]}」の伸びが${worstT[1]-worstT[2]}ptと最も小さくなっています。\n\n③来月の打ち手\n・${sc(down[0]||lowReg)}の受付で、会計時に会員登録QRを案内する（目標：登録率40%）\n・「${worstT[0]}」向けのリマインド文面を見直し、14日前に加えて7日前の通知を試す\n・通知経由の予約が多い時間帯に、予防の枠を1枠増やす`;
+      await streamTo(out,x=>{UI.ai.report=x;render()},4,26);UI.ai.reporting=false;render()},
+    async dlReport(){const st=stats();const rows=[['院','再来院率(今月)','前年同月','アプリ登録率','通知経由予約','AI相談経由予約'],...scope().map(c=>[CL[c],st[c].cur,st[c].prev,st[c].reg,st[c].notif,st[c].ai])];if(await dl(`来院率レポート_${today()}.csv`,'﻿'+rows.map(csvq).join('\r\n'))){alog('レポートの出力','来院率レポート','',`${rows.length-1}院`)}},
+    distribute(){const t=S.tpls[fv('chT',L('tpls')[0]?.id)];if(!t)return;const cl={...t.clinics};let n=0;for(const k of Object.keys(CL))if(!cl[k]){cl[k]='未選択';n++}put('tpls',{...t,clinics:cl});alog('テンプレート配布',t.name,'',`${n}院へ（採否は各院）`);toast(n?`${n}院に配布しました。各院の設定は変わりません`:'すべての院に配布済みです')},
+    csvCheck(){UI.csvOut=importCsv(fv('csvT',SAMPLE()));render()},
+    async logExport(){const ls=L('logs').sort((a,b)=>b.ts-a.ts);const t='﻿'+[csvq(['日時','利用者','操作','対象','変更前','変更後']),...ls.map(l=>csvq([l.at,l.user,l.action,l.target,l.before,l.after]))].join('\r\n');if(await dl(`操作ログ_${today()}.csv`,t))alog('操作ログの出力','操作ログ','',`${ls.length}件`)},
+    unlock(){const x=S.staff[id];put('staff',{...x,fails:0,lockUntil:0});alog('アカウントのロック解除',x.email,'ロック中','有効')},
+    mfaReset(){const x=S.staff[id];put('staff',{...x,mfa:null});alog('多要素認証のリセット',x.email,'設定済み','未設定')},
+    async addStaff(){const n=fv('uN').trim(),em=fv('uE').trim().toLowerCase(),p=fv('uP');if(!n||!/^[^@\s]+@[^@\s]+$/.test(em)||p.length<8){toast('氏名・メール・8文字以上のパスワードを入力してください');return}if(L('staff').some(x=>x.email===em)){toast('登録済みのメールアドレスです');return}const salt=uid('');put('staff',{id:uid('s'),email:em,name:n,role:fv('uR','受付スタッフ'),clinic:fv('uC','c1'),salt,pw:await hashPw(p,salt),mfa:null,fails:0,lockUntil:0});alog('利用者の追加',em,'',fv('uR','受付スタッフ'));clr('uN','uE','uP');toast('追加しました。初回ログイン時に多要素認証を設定します')},
+    // ---- 操作パネル ----
+    adv(){advance(+b.dataset.n)},
+    evCancel(){const ws=L('wait');const cands=L('res').filter(r=>!S.owners[r.owner]?.app&&r.status==='予約'&&r.date>today()).sort((x,y)=>ws.some(w=>w.date===y.date&&w.time===y.time&&w.menu===y.menu)-ws.some(w=>w.date===x.date&&w.time===x.time&&w.menu===x.menu));const r=cands[0];if(!r){toast('取り消せる予約がありません');return}put('res',{...r,status:'取消'});ext(`${oName(r.owner)} 様から電話で取消：${jd(r.date)} ${r.time} ${r.menu}`);releaseSlot(r,`${oName(r.owner)} 様が取消`);toast(`${jd(r.date)} ${r.time} ${r.menu} が空きました`)},
+    evExt(){const d=add(today(),1);const t=TIMES.find(t=>!full('c1',d,t,'診療'));if(!t){toast('明日の診療枠が満枠です');return}put('res',{id:uid('v'),owner:'o-ichiro',pet:'p-leo',date:d,time:t,menu:'診療',detail:'',clinic:'c1',status:'予約',src:'予約サービス',ts:Date.now()});ext(`予約サービスから受信 → ${jd(d)} ${t} 診療 を本院の枠に反映`);toast('外部予約を枠に反映しました')},
+    evTerms(){putCfg({termsVer:S.cfg.termsVer+1});ext(`利用規約を第${S.cfg.termsVer}版に改訂`);toast('規約を改訂しました。各飼い主が次に開いたとき再同意を求めます')},
+    evBeacon(){if(!o||!o.members?.length){toast('スマホアプリでログインし、会員登録してから実行してください');return}const r=L('res').find(x=>x.owner===o.id&&x.date===today()&&x.status==='予約');notify(o.id,{title:CL[o.members[0].clinic],body:r?`ご来院ありがとうございます。${r.time}のご予約を受付に伝えました。`:'ご来院ありがとうございます。受付で診察券を表示してください。',kind:'お知らせ'});ext(`来店検知（ビーコン）→ 受付へ ${o.name} 様の来院を通知`)},
+    async reset(){const v=b.dataset.v||$('scSel')?.value||'B';b.disabled=true;b.textContent='準備中…';await seed(v);UI.seen=null;UI.chat=[];UI.ai={};UI.csvOut='';render();toast(`シナリオ${v}の検証データを準備しました`)},
+    async fbCsv(){const t='﻿'+[csvq(['画面ID','種類','内容','日時','端末','画像']),...L('fb').sort((a,b)=>b.ts-a.ts).map(f=>csvq([f.screen,f.kind,f.text,f.at,f.device,f.shot?'あり':'']))].join('\r\n');await dl(`指摘一覧_${today()}.csv`,t)},
+  };
+  if(A[a]){e.preventDefault();try{await A[a]()}catch(err){console.error(err);toast('処理中にエラーが発生しました')}}
+});
+
+function importCsv(txt){
+  const lines=txt.trim().split(/\r?\n/);const head=lines.shift()?.split(',').map(s=>s.trim().replace(/^﻿/,''));
+  const need=['飼い主ID','飼い主名','ペットID','ペット名','動物種','品種','生年月日','予防種類','実施日'];
+  if(!head||need.some(n=>!head.includes(n)))return `<div class="alert bad">見出し行が正しくありません。必要な列：${need.join('、')}</div>`;
+  const ix=Object.fromEntries([...need,'電話番号'].map(n=>[n,head.indexOf(n)]));const errs=[];let aO=0,aP=0,aR=0,dup=0;const seen=new Set();const c=myClinic();
+  lines.forEach((ln,i)=>{if(!ln.trim())return;const no=i+2;const f=ln.split(',').map(s=>s.trim());const g=k=>ix[k]>=0?f[ix[k]]||'':'';const why=[];
+    for(const k of ['飼い主ID','飼い主名','ペットID','ペット名','動物種','予防種類','実施日'])if(!g(k))why.push(`${k}が空です`);
+    if(g('動物種')&&!S.cfg.cyc[g('動物種')])why.push(`動物種「${g('動物種')}」は予防スケジュールに未登録です`);
+    for(const k of ['生年月日','実施日'])if(g(k)&&!/^\d{4}-\d{2}-\d{2}$/.test(g(k)))why.push(`${k}の形式が違います（YYYY-MM-DD）`);
+    if(g('実施日')&&/^\d{4}-\d{2}-\d{2}$/.test(g('実施日'))&&g('実施日')>today())why.push('実施日が未来の日付です');
+    if(S.cfg.cyc[g('動物種')]&&g('予防種類')&&!S.cfg.cyc[g('動物種')][g('予防種類')])why.push(`予防種類「${g('予防種類')}」は${g('動物種')}の周期に未登録です`);
+    if(why.length){errs.push([no,why.join('／')]);return}
+    const key=[g('飼い主ID'),g('ペットID'),g('予防種類'),g('実施日')].join('|');if(seen.has(key)){dup++;errs.push([no,'同じファイル内の重複のため1件として扱いました']);return}seen.add(key);
+    const oid='k'+g('飼い主ID').replace(/\W/g,'');if(!S.owners[oid]){put('owners',{id:oid,name:g('飼い主名'),email:'',phone:g('電話番号'),app:false,consentVer:0,notif:'unset',deleted:false,deleteAt:null,members:[{clinic:c,no:'K'+g('飼い主ID').replace(/\D/g,'').padStart(6,'0'),at:today()}]});aO++}
+    const pid='k'+g('ペットID').replace(/\W/g,'');if(!S.pets[pid]){put('pets',{id:pid,owner:oid,name:g('ペット名'),sp:g('動物種'),breed:g('品種')||'未登録',birth:g('生年月日')||'2020-01-01'});aP++}
+    const ex=L('recs').find(r=>r.pet===pid&&r.type===g('予防種類'));const nx=add(g('実施日'),S.cfg.cyc[g('動物種')][g('予防種類')]);
+    if(ex&&ex.date>=g('実施日')){dup++;return}
+    if(ex)put('recs',{...ex,date:g('実施日'),next:nx});else{put('recs',{id:uid('r'),pet:pid,type:g('予防種類'),date:g('実施日'),next:nx,clinic:c});aR++}
+  });
+  alog('カルテCSV取り込み',CL[c],'',`飼い主${aO}・ペット${aP}・予防${aR}・エラー${errs.length}`);
+  return `<div class="alert ${errs.length?'':'ok'}">取り込み結果：飼い主 <b>${aO}</b>名、ペット <b>${aP}</b>頭、予防記録 <b>${aR}</b>件を登録。重複 ${dup}件はスキップ。エラー ${errs.length}行。取り込んだ飼い主はアプリ未登録のため、予防の案内は電話連絡リストに入ります。</div>${errs.length?`<table class="stack"><thead><tr><th>行</th><th>理由</th></tr></thead><tbody>${errs.map(([n,w])=>`<tr><td>${n}行目</td><td>${esc(w)}</td></tr>`).join('')}</tbody></table>`:''}`;
+}
+
+// フィードバック（REQ-025）
+let h2cP=null;const loadH2C=()=>h2cP||(h2cP=new Promise((ok,ng)=>{const s=document.createElement('script');s.src='vendor/html2canvas.js';s.onload=()=>ok(window.html2canvas);s.onerror=ng;document.head.append(s)}));
+$('fbBtn').addEventListener('click',async()=>{
+  const wide=innerWidth>860;const ap=$('screen').querySelector('[data-scr]');const scrId=ap?(SCR[ap.dataset.scr]||ap.dataset.scr):'不明';const ad=$('adm').querySelector('[data-scr]');
+  const tab=(location.hash||'#app').slice(1);const screen=wide?`${scrId}／管理Web ${ad?.dataset.scr||''}`:(tab==='admin'?`管理Web ${ad?.dataset.scr||''}`:tab==='panel'?'シナリオ操作パネル':scrId);
+  const device=`${/iPhone|iPad/.test(navigator.userAgent)?'iOS':/Android/.test(navigator.userAgent)?'Android':'PC'}・${innerWidth}×${innerHeight}`;
+  const at=`${new Date().toLocaleString('ja-JP')}（模擬日付 ${today()}）`;let shot='';
+  $('modalRoot').innerHTML=`<div class="modal"><div><h3 class="rnd" style="margin-top:0">指摘・要望を送る</h3><p class="mute">自動で付く情報：画面ID ${esc(screen)}／端末 ${esc(device)}／日時 ${esc(at)}</p><div id="shot" class="mute">スクリーンショットを撮影中…</div><label class="lbl">種類</label><select class="in" id="fbK"><option>不具合</option><option>要望</option><option>質問</option><option>業務が回らない（重大）</option></select><label class="lbl">内容</label><textarea class="in" id="fbT" placeholder="例：予防の種類が多くて選びにくい"></textarea><div class="row" style="margin-top:10px"><button class="btn acc" id="fbSend">送信</button><button class="btn line" id="fbX">やめる</button></div></div></div>`;
+  $('fbX').onclick=()=>$('modalRoot').innerHTML='';
+  $('fbSend').onclick=()=>{const t=$('fbT').value.trim();if(!t){toast('内容を入力してください');return}put('fb',{id:uid('f'),ts:Date.now(),screen,device,at,kind:$('fbK').value,text:t,shot:shot.length<180000?shot:''});$('modalRoot').innerHTML='';toast('指摘を送信しました（シナリオ操作パネルに一覧があります）')};
+  try{const h2c=await loadH2C();const target=wide?$('screen'):document.querySelector('.col.show')||document.body;const cv=await h2c(target,{scale:.5,backgroundColor:null,logging:false});shot=cv.toDataURL('image/jpeg',.55);if($('shot'))$('shot').innerHTML=`<img src="${shot}" alt="送信するスクリーンショット">`}catch(err){if($('shot'))$('shot').textContent='スクリーンショットを撮れませんでした（文章のみ送信します）'}
+});
+
+// =====================================================================
+// 起動
+// =====================================================================
+localLoad();route();render();
+setInterval(()=>{const sb=$('screen')?.querySelector('.sbar span');if(sb)sb.textContent=hm()},30000);
+if(!S.cfg){seed('B').then(()=>{UI.seen=null;render()})}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.idea/
+*.iml
+.DS_Store
+# flutter create で CI が生成するため、リポジトリには含めない
+android/
+ios/
+linux/
+macos/
+windows/
+web/*
+!web/manifest.json
+pubspec.lock

@@ -1,0 +1,768 @@
+import 'dart:async';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:flutter/widgets.dart';
+
+import '../core/dates.dart';
+import 'ai_mock.dart';
+import 'data_source.dart';
+import 'models.dart';
+import 'seed.dart';
+
+/// 画面とロジックの中心。画面はこのクラスだけを見る（REQ-VET-028）。
+/// モックのため、外部のサーバー・AI・カメラには接続せず、すべて端末内の模擬データで動く。
+class AppStore extends ChangeNotifier {
+  AppStore(this.ds);
+
+  final DataSource ds;
+  late AppState s;
+  bool ready = false;
+
+  /// アプリを開いているときに届いた通知（画面上部のバナー）
+  Note? push;
+  Timer? _pushTimer;
+
+  final _toasts = StreamController<String>.broadcast();
+  Stream<String> get toasts => _toasts.stream;
+
+  int tab = 0;
+  ResDraft draft = ResDraft();
+  String authView = 'welcome'; // welcome / signup / login
+  String? pendingJoin;
+  bool scanning = false;
+  bool showOsDialog = false;
+
+  // AI相談（端末メモリ内のみ）
+  final List<ChatMsg> chat = [];
+  bool chatBusy = false;
+  bool _stop = false;
+
+  final Random _rnd = Random();
+
+  Future<void> init() async {
+    final j = await ds.load();
+    try {
+      s = j == null ? seed('B') : AppState.fromJson(j);
+    } catch (_) {
+      s = seed('B');
+    }
+    ready = true;
+    notifyListeners();
+  }
+
+  void _commit() {
+    notifyListeners();
+    ds.save(s.toJson());
+  }
+
+  void toast(String m) => _toasts.add(m);
+  String _id(String p) => '$p${DateTime.now().microsecondsSinceEpoch}${_rnd.nextInt(999)}';
+
+  // ---------- 参照 ----------
+  String get today => s.today;
+  Owner? get me {
+    final id = s.session;
+    if (id == null) return null;
+    final o = s.owners[id];
+    return (o == null || o.deleted) ? null : o;
+  }
+
+  bool get meDeleted => s.session != null && (s.owners[s.session]?.deleted ?? false);
+  List<Pet> petsOf(String? owner) => s.pets.where((p) => p.owner == owner).toList();
+  List<Pet> get myPets => petsOf(s.session);
+  Pet? petOf(String? id) {
+    for (final p in s.pets) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  bool isMember(String? owner, String c) => s.owners[owner]?.isMember(c) ?? false;
+  List<Note> get myNotes => s.notes.where((n) => n.owner == s.session).toList().reversed.toList();
+  int get unread => myNotes.where((n) => !n.read).length;
+  bool isClosed(String c, String date) =>
+      (s.closed[c] ?? const []).contains(date) || (s.closedWd[c] ?? const []).contains(weekdayOf(date));
+  int capOf(String c, String menu) => s.caps[c]?[menu] ?? 0;
+  int used(String c, String date, String time, String menu, {String? exceptId}) => s.res
+      .where((r) => r.clinic == c && r.date == date && r.time == time && r.menu == menu && r.status != '取消' && r.id != exceptId)
+      .length;
+  bool isFull(String c, String date, String time, String menu, {String? exceptId}) =>
+      used(c, date, time, menu, exceptId: exceptId) >= capOf(c, menu);
+  List<String> typesFor(String? petId) => (s.cyc[petOf(petId)?.sp ?? '犬'] ?? const {}).keys.toList();
+  String ownerName(String id) => s.owners[id]?.name ?? '（不明）';
+
+  List<Rec> upcoming() {
+    final o = me;
+    if (o == null) return [];
+    final l = s.recs.where((r) => petOf(r.pet)?.owner == o.id && o.isMember(r.clinic)).toList()
+      ..sort((a, b) => a.next.compareTo(b.next));
+    return l;
+  }
+
+  List<Reservation> myUpcomingRes() {
+    final l = s.res.where((r) => r.owner == s.session && r.status == '予約' && r.date.compareTo(today) >= 0).toList()
+      ..sort((a, b) => (a.date + a.time).compareTo(b.date + b.time));
+    return l;
+  }
+
+  void _ext(String m) => s.extlog.insert(0, '$today $m');
+
+  // ---------- 通知（REQ-002 / 007 / 010） ----------
+  void _notify(String ownerId, {required String title, required String body, required String kind, ResLink? link}) {
+    final o = s.owners[ownerId];
+    if (o == null || o.deleted) return;
+    if (!o.app) {
+      _ext('${o.name} 様はアプリ未登録のため、電話（${o.phone.isEmpty ? '番号未登録' : o.phone}）での連絡リストに追加：$title');
+      return;
+    }
+    final n = Note(id: _id('n'), owner: ownerId, date: today, title: title, body: body, kind: kind, link: link);
+    s.notes.add(n);
+    if (ownerId == s.session && o.notif == 'granted') {
+      push = n;
+      _pushTimer?.cancel();
+      _pushTimer = Timer(const Duration(seconds: 7), () {
+        push = null;
+        notifyListeners();
+      });
+    }
+    _ext('→ ${o.name} 様へ通知：$title');
+  }
+
+  Tpl? _approved(String kind) {
+    for (final t in s.tpls) {
+      if (t.kind == kind && t.approved) return t;
+    }
+    return null;
+  }
+
+  String _fill(String body, Map<String, String> v) =>
+      body.replaceAllMapped(RegExp(r'\{(.+?)\}'), (m) => v[m.group(1)] ?? m.group(0)!);
+
+  // ---------- 会員登録・ログイン（モック：入力チェックのみ） ----------
+  void setAuthView(String v) {
+    authView = v;
+    notifyListeners();
+  }
+
+  List<String> signup({required String name, required String email, required String pass, required String pass2, required bool agree}) {
+    final em = email.trim().toLowerCase();
+    final er = <String>[];
+    if (name.trim().isEmpty) er.add('お名前を入力してください');
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(em)) {
+      er.add('メールアドレスの形式が正しくありません');
+    } else if (s.owners.values.any((o) => o.email == em && !o.deleted)) {
+      er.add('このメールアドレスは登録済みです。ログインしてください');
+    }
+    if (pass.length < 8) {
+      er.add('パスワードは8文字以上にしてください');
+    } else if (pass != pass2) {
+      er.add('確認用のパスワードが一致しません');
+    }
+    if (!agree) er.add('利用規約とプライバシーポリシーへの同意が必要です');
+    if (er.isNotEmpty) return er;
+    final id = _id('o');
+    s.owners[id] = Owner(id: id, name: name.trim(), email: em, password: pass, app: true, consentVer: s.termsVer);
+    s.session = id;
+    tab = 0;
+    chat.clear();
+    _ext('新規会員登録：${name.trim()} 様');
+    _commit();
+    return er;
+  }
+
+  String? login(String email, String pass) {
+    final em = email.trim().toLowerCase();
+    Owner? x;
+    for (final o in s.owners.values) {
+      if (o.email == em && !o.deleted && o.app) x = o;
+    }
+    if (x == null || x.password != pass) return 'メールアドレスまたはパスワードが違います';
+    s.session = x.id;
+    tab = 0;
+    draft = ResDraft();
+    chat.clear();
+    _commit();
+    return null;
+  }
+
+  void logout() {
+    s.session = null;
+    push = null;
+    draft = ResDraft();
+    tab = 0;
+    authView = 'welcome';
+    chat.clear();
+    _commit();
+    toast('ログアウトし、この端末の認証情報と表示データを消去しました');
+  }
+
+  void reconsent() {
+    me?.consentVer = s.termsVer;
+    _commit();
+  }
+
+  /// 通知の許可（モック：OSのダイアログに似せた確認を出す）
+  void askNotif() {
+    showOsDialog = true;
+    notifyListeners();
+  }
+
+  void answerNotif(bool ok) {
+    showOsDialog = false;
+    me?.notif = ok ? 'granted' : 'denied';
+    _commit();
+    toast(ok ? '通知を許可しました' : '通知はオフです。お知らせ一覧で同じ内容を確認できます');
+  }
+
+  void setNotif(bool on) {
+    if (on) {
+      me?.notif = 'unset';
+      showOsDialog = true;
+      _commit();
+    } else {
+      me?.notif = 'denied';
+      _commit();
+    }
+  }
+
+  // ---------- アカウント削除（REQ-004） ----------
+  void requestDelete() {
+    final o = me;
+    if (o == null) return;
+    o.deleteAt = addDays(today, 30);
+    _ext('${o.name} 様のアカウント削除申請を受付（期限 ${jd(o.deleteAt!)}）');
+    _commit();
+    toast('削除を申請しました');
+  }
+
+  void undoDelete() {
+    me?.deleteAt = null;
+    _commit();
+  }
+
+  void afterDeleted() {
+    s.session = null;
+    authView = 'welcome';
+    _commit();
+  }
+
+  // ---------- 会員登録（QR・病院コード）（REQ-005） ----------
+  void joinClinic(String c) {
+    final o = me;
+    if (o == null) {
+      pendingJoin = c;
+      notifyListeners();
+      return;
+    }
+    if (o.isMember(c)) {
+      toast('${clinics[c]}には登録済みです');
+      return;
+    }
+    final no = '00${10 + _rnd.nextInt(89)}-${1000 + _rnd.nextInt(8999)}';
+    o.members.add(Membership(clinic: c, no: no, at: today));
+    _ext('${clinics[c]}：${o.name} 様がアプリで会員登録');
+    _notify(o.id, title: clinics[c]!, body: '会員登録が完了しました。診察券がアプリに入りました。', kind: 'お知らせ');
+    _commit();
+  }
+
+  /// カメラでQRを読み取る演出（モック：一定時間後に指定の病院として読み取る）
+  Future<void> scanQr(String c) async {
+    scanning = true;
+    notifyListeners();
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
+    scanning = false;
+    joinClinic(c);
+  }
+
+  String? codeJoin(String code) {
+    final v = code.trim().toUpperCase();
+    String? c;
+    clinicCodes.forEach((k, x) {
+      if (x == v) c = k;
+    });
+    if (c == null) return '病院コードが見つかりません';
+    joinClinic(c!);
+    return null;
+  }
+
+  // ---------- ペット（REQ-006） ----------
+  String? addPet({required String name, required String sp, required String breed, required String? birth}) {
+    if (name.trim().isEmpty) return '名前を入力してください';
+    if (birth == null) return '生年月日を入力してください';
+    if (birth.compareTo(today) > 0) return '生年月日に未来の日付は入力できません';
+    s.pets.add(Pet(id: _id('p'), owner: s.session!, name: name.trim(), sp: sp, breed: breed.trim().isEmpty ? '未登録' : breed.trim(), birth: birth));
+    _commit();
+    return null;
+  }
+
+  // ---------- 予約（REQ-008 / 009） ----------
+  void normalizeDraft() {
+    final o = me;
+    final d = draft;
+    if (o == null || o.members.isEmpty) return;
+    if (d.clinic == null || !o.isMember(d.clinic!)) d.clinic = o.members.first.clinic;
+    if (d.pet == null || petOf(d.pet)?.owner != o.id) d.pet = myPets.isEmpty ? null : myPets.first.id;
+    final types = typesFor(d.pet);
+    if (d.menu == '予防' && !types.contains(d.detail)) d.detail = types.isEmpty ? null : types.first;
+    if (d.date == null || d.date!.compareTo(today) <= 0 || isClosed(d.clinic!, d.date!)) {
+      d.date = null;
+      for (var i = 1; i <= 28; i++) {
+        final x = addDays(today, i);
+        if (!isClosed(d.clinic!, x)) {
+          d.date = x;
+          break;
+        }
+      }
+    }
+  }
+
+  void updateDraft(void Function(ResDraft d) f) {
+    f(draft);
+    notifyListeners();
+  }
+
+  /// 戻り値：null=成功 / 'full'=満枠 / それ以外=エラーメッセージ
+  String? book() {
+    final o = me;
+    final d = draft;
+    if (o == null) return 'ログインしてください';
+    if (d.pet == null) return 'ペットを登録してください';
+    if (d.date == null) return '日付を選んでください';
+    if (d.time == null) return '時間を選んでください';
+    if (isClosed(d.clinic!, d.date!)) return '休診日です';
+    if (isFull(d.clinic!, d.date!, d.time!, d.menu, exceptId: d.editId)) return 'full';
+    final detail = d.menu == '予防' ? (d.detail ?? '') : '';
+    if (d.editId != null) {
+      final r = s.res.firstWhere((x) => x.id == d.editId);
+      final old = Reservation(id: r.id, owner: r.owner, pet: r.pet, date: r.date, time: r.time, menu: r.menu, clinic: r.clinic);
+      r
+        ..clinic = d.clinic!
+        ..date = d.date!
+        ..time = d.time!
+        ..menu = d.menu
+        ..pet = d.pet
+        ..detail = detail;
+      if (old.date != r.date || old.time != r.time || old.menu != r.menu) _releaseSlot(old, '予約の変更');
+      _notify(o.id, title: '予約を変更しました', body: '${clinics[r.clinic]} ${jd(r.date)} ${r.time} ${r.menu}', kind: '予約');
+    } else {
+      _addReservation(o.id, d.pet!, d.clinic!, d.menu, detail, d.date!, d.time!, d.fromNotice ? '通知から' : 'アプリ');
+    }
+    draft = ResDraft();
+    _commit();
+    return null;
+  }
+
+  void _addReservation(String owner, String pet, String clinic, String menu, String detail, String date, String time, String src) {
+    final r = Reservation(id: _id('v'), owner: owner, pet: pet, date: date, time: time, menu: menu, detail: detail, clinic: clinic, src: src);
+    s.res.add(r);
+    _notify(owner,
+        title: '予約が確定しました',
+        body: '${clinics[clinic]} ${jd(date)} $time $menu${detail.isEmpty ? '' : '（$detail）'}・${petOf(pet)?.name ?? ''}',
+        kind: '予約');
+  }
+
+  bool get alreadyWaiting => s.wait.any((w) =>
+      w.owner == s.session && w.clinic == draft.clinic && w.date == draft.date && w.time == draft.time && w.menu == draft.menu);
+
+  void joinWait() {
+    final d = draft;
+    s.wait.add(WaitEntry(id: _id('w'), owner: s.session!, clinic: d.clinic!, date: d.date!, time: d.time!, menu: d.menu, at: '$today ${nowHm()}'));
+    _commit();
+    toast('キャンセル待ちに登録しました。空きが出たら登録順にお知らせします');
+  }
+
+  void leaveWait(String id) {
+    s.wait.removeWhere((w) => w.id == id);
+    _commit();
+  }
+
+  /// 予約が空いたとき、同じ枠のキャンセル待ちへ登録順に通知（REQ-009-AC01）
+  void _releaseSlot(Reservation r, String by) {
+    final ws = s.wait.where((w) => w.clinic == r.clinic && w.date == r.date && w.time == r.time && w.menu == r.menu).toList()
+      ..sort((a, b) => a.at.compareTo(b.at));
+    for (var i = 0; i < ws.length; i++) {
+      final w = ws[i];
+      _notify(w.owner,
+          title: '空きが出ました（${i + 1}番目のご案内）',
+          body: '${clinics[w.clinic]} ${jd(w.date)} ${w.time} ${w.menu} に空きが出ました。先着順で予約できます。',
+          kind: 'キャンセル待ち',
+          link: ResLink(clinic: w.clinic, menu: w.menu, date: w.date, time: w.time));
+    }
+    if (ws.isNotEmpty) _ext('キャンセル待ち ${ws.length}名へ登録順に通知（$by）');
+  }
+
+  void cancelMine(String id) {
+    final r = s.res.firstWhere((x) => x.id == id);
+    r.status = '取消';
+    _releaseSlot(r, '${me?.name ?? ''} 様が取消');
+    _commit();
+    toast('予約を取り消しました');
+  }
+
+  void startEdit(String id) {
+    final r = s.res.firstWhere((x) => x.id == id);
+    draft = ResDraft()
+      ..clinic = r.clinic
+      ..menu = r.menu
+      ..pet = r.pet
+      ..detail = r.detail.isEmpty ? null : r.detail
+      ..date = r.date
+      ..time = r.time
+      ..editId = r.id;
+    tab = 2;
+    notifyListeners();
+  }
+
+  /// カレンダーに追加（モック：追加した旨を表示）
+  void addToCalendar(Reservation r) => toast('カレンダーに「${jd(r.date)} ${r.time} ${r.menu}」を追加しました');
+
+  /// 通知を開いたとき：該当メニューを選んだ状態で予約画面へ（REQ-007-AC02）
+  void openNote(Note n) {
+    n.read = true;
+    if (push?.id == n.id) push = null;
+    final l = n.link;
+    if (l != null) {
+      draft = ResDraft()
+        ..clinic = l.clinic
+        ..menu = l.menu
+        ..pet = l.pet ?? (myPets.isEmpty ? null : myPets.first.id)
+        ..detail = l.detail
+        ..date = l.date
+        ..time = l.time
+        ..fromNotice = true;
+      tab = 2;
+    } else {
+      tab = 4;
+    }
+    _commit();
+  }
+
+  void readAll() {
+    for (final n in myNotes) {
+      n.read = true;
+    }
+    _commit();
+  }
+
+  void setTab(int i) {
+    if (i == 2 && draft.editId == null && !draft.fromNotice) draft = ResDraft();
+    if (i != 2) {
+      draft.fromNotice = false;
+      draft.editId = null;
+    }
+    tab = i;
+    notifyListeners();
+  }
+
+  // ---------- AI相談（モック：本物のAIは呼び出さず、本物らしく応答する） ----------
+  Future<void> sendChat(String text) async {
+    final t = text.trim();
+    final o = me;
+    if (t.isEmpty || chatBusy || o == null) return;
+    chat.add(ChatMsg.user(t));
+    final a = ChatMsg.ai('考えています…')..thinking = true;
+    chat.add(a);
+    chatBusy = true;
+    _stop = false;
+    notifyListeners();
+    await Future<void>.delayed(Duration(milliseconds: 700 + _rnd.nextInt(900)));
+    final reply = MockAi(this).reply(t);
+    a.thinking = false;
+    a.text = '';
+    for (var i = 0; i < reply.text.length && !_stop; i += 2) {
+      a.text = reply.text.substring(0, min(i + 2, reply.text.length));
+      notifyListeners();
+      await Future<void>.delayed(const Duration(milliseconds: 22));
+    }
+    if (!_stop) a.text = reply.text;
+    if (a.text.isEmpty) a.text = '（停止しました）';
+    if (reply.prop != null && !_stop) chat.add(ChatMsg.ai('', prop: reply.prop));
+    chatBusy = false;
+    notifyListeners();
+  }
+
+  void stopChat() => _stop = true;
+
+  void confirmProposal(Proposal p) {
+    final o = me;
+    if (o == null || p.done != null) return;
+    if (isClosed(p.clinic, p.date) || isFull(p.clinic, p.date, p.time, p.menu)) {
+      p.done = '直前に枠が埋まったため予約できませんでした。別の時間をお選びください。';
+      notifyListeners();
+      return;
+    }
+    _addReservation(o.id, p.pet, p.clinic, p.menu, p.detail, p.date, p.time, 'AI相談から');
+    p.done = '予約が確定しました。「予約一覧」で確認・変更できます。';
+    chat.add(ChatMsg.user('この内容で予約する'));
+    _commit();
+  }
+
+  void rejectProposal(Proposal p) {
+    p.done = '予約はしませんでした。';
+    notifyListeners();
+  }
+
+  // ---------- シナリオ操作パネル（REQ-024） ----------
+  ({String d, int n})? nextTrigger() {
+    String? best;
+    for (final r in s.recs) {
+      final p = petOf(r.pet);
+      if (p == null || !(s.owners[p.owner]?.app ?? false) || !isMember(p.owner, r.clinic)) continue;
+      for (final dd in s.notifyDays) {
+        final t = addDays(r.next, -dd);
+        if (t.compareTo(today) > 0 && s.sent['${r.id}_${r.next}_$dd'] != true && (best == null || t.compareTo(best) < 0)) best = t;
+      }
+    }
+    return best == null ? null : (d: best, n: diffDays(today, best));
+  }
+
+  /// 日付の経過：予防リマインド（14日前・3日前）、予約の前日、削除申請の完了
+  void advance(int n) {
+    final from = today;
+    final to = addDays(from, n);
+    bool inRange(String t) => t.compareTo(from) > 0 && t.compareTo(to) <= 0;
+    for (final r in s.recs.toList()) {
+      final p = petOf(r.pet);
+      if (p == null) continue;
+      for (final dd in s.notifyDays) {
+        final k = '${r.id}_${r.next}_$dd';
+        if (inRange(addDays(r.next, -dd)) && s.sent[k] != true) {
+          s.sent[k] = true;
+          if (!isMember(p.owner, r.clinic)) continue;
+          final t = _approved('リマインド');
+          if (t == null) {
+            _ext('承認済みのリマインドテンプレートがないため ${p.name} の通知を保留');
+            continue;
+          }
+          _notify(p.owner,
+              title: '${clinics[r.clinic]}｜予防のお知らせ（$dd日前）',
+              body: _fill(t.body, {'ペット名': p.name, '予防': r.type, '予定日': jd(r.next)}),
+              kind: 'リマインド',
+              link: ResLink(clinic: r.clinic, menu: '予防', pet: p.id, detail: r.type, date: r.next));
+        }
+      }
+    }
+    for (final r in s.res.toList()) {
+      final k = 'pre_${r.id}';
+      if (r.status == '予約' && inRange(addDays(r.date, -1)) && s.sent[k] != true) {
+        s.sent[k] = true;
+        _notify(r.owner,
+            title: '明日はご予約の日です',
+            body: '${clinics[r.clinic]} ${jd(r.date)} ${r.time} ${r.menu}${r.detail.isEmpty ? '' : '（${r.detail}）'}。変更・取消はアプリからできます。',
+            kind: '予約');
+      }
+    }
+    s.today = to;
+    for (final o in s.owners.values) {
+      final da = o.deleteAt;
+      if (da != null && !o.deleted && to.compareTo(da) >= 0) {
+        final petIds = petsOf(o.id).map((p) => p.id).toSet();
+        s.recs.removeWhere((r) => petIds.contains(r.pet));
+        s.pets.removeWhere((p) => p.owner == o.id);
+        s.res.removeWhere((r) => r.owner == o.id);
+        s.wait.removeWhere((w) => w.owner == o.id);
+        s.notes.removeWhere((x) => x.owner == o.id);
+        o
+          ..deleted = true
+          ..members = []
+          ..name = '（削除済み）';
+        _ext('アカウント削除を完了し、登録メール宛に完了通知を送信');
+      }
+    }
+    _commit();
+    toast('日付を ${jd(to)} に進めました');
+  }
+
+  void evCancelOther() {
+    bool hasWait(Reservation r) => s.wait.any((w) => w.date == r.date && w.time == r.time && w.menu == r.menu && w.clinic == r.clinic);
+    final cands = s.res.where((x) => !(s.owners[x.owner]?.app ?? false) && x.status == '予約' && x.date.compareTo(today) > 0).toList()
+      ..sort((a, b) => (hasWait(b) ? 1 : 0) - (hasWait(a) ? 1 : 0));
+    if (cands.isEmpty) {
+      toast('取り消せる予約がありません');
+      return;
+    }
+    final r = cands.first;
+    r.status = '取消';
+    _ext('${ownerName(r.owner)} 様から電話で取消：${jd(r.date)} ${r.time} ${r.menu}');
+    _releaseSlot(r, '${ownerName(r.owner)} 様が取消');
+    _commit();
+    toast('${jd(r.date)} ${r.time} ${r.menu} が空きました');
+  }
+
+  void evExternal() {
+    final d = addDays(today, 1);
+    String? t;
+    for (final x in kTimes) {
+      if (!isFull('c1', d, x, '診療')) {
+        t = x;
+        break;
+      }
+    }
+    if (t == null) {
+      toast('明日の診療枠が満枠です');
+      return;
+    }
+    s.res.add(Reservation(id: _id('v'), owner: 'o-ichiro', pet: 'p-leo', date: d, time: t, menu: '診療', clinic: 'c1', src: '予約サービス'));
+    _ext('予約サービスから受信 → ${jd(d)} $t 診療 を本院の枠に反映');
+    _commit();
+    toast('外部予約を枠に反映しました（予約画面の空き枠が減ります）');
+  }
+
+  void evTerms() {
+    s.termsVer++;
+    _ext('利用規約を第${s.termsVer}版に改訂');
+    _commit();
+    toast('規約を改訂しました。再同意を求めます');
+  }
+
+  void evBeacon() {
+    final o = me;
+    if (o == null || o.members.isEmpty) {
+      toast('ログインして会員登録してから実行してください');
+      return;
+    }
+    Reservation? r;
+    for (final x in s.res) {
+      if (x.owner == o.id && x.date == today && x.status == '予約') r = x;
+    }
+    _notify(o.id,
+        title: clinics[o.members.first.clinic]!,
+        body: r != null ? 'ご来院ありがとうございます。${r.time}のご予約を受付に伝えました。' : 'ご来院ありがとうございます。受付で診察券を表示してください。',
+        kind: 'お知らせ');
+    _ext('来店検知（ビーコン）→ 受付へ ${o.name} 様の来院を通知');
+    _commit();
+  }
+
+  /// 受付が来院を登録（REQ-015）：予防の実施を記録し、周期から次回予定日を計算
+  void evVisit() {
+    Reservation? r;
+    for (final x in s.res) {
+      if (x.owner == s.session && x.date == today && x.status == '予約') r = x;
+    }
+    if (r == null) {
+      toast('今日のあなたの予約がありません（予約して日付を進めてください）');
+      return;
+    }
+    r.status = '来院';
+    final p = petOf(r.pet);
+    if (r.menu == '予防' && p != null && r.detail.isNotEmpty && (s.cyc[p.sp]?.containsKey(r.detail) ?? false)) {
+      final cyc = s.cyc[p.sp]![r.detail]!;
+      final nx = addDays(today, cyc);
+      Rec? ex;
+      for (final x in s.recs) {
+        if (x.pet == p.id && x.type == r.detail) ex = x;
+      }
+      if (ex != null) {
+        ex
+          ..date = today
+          ..next = nx
+          ..clinic = r.clinic;
+      } else {
+        s.recs.add(Rec(id: _id('r'), pet: p.id, type: r.detail, date: today, next: nx, clinic: r.clinic));
+      }
+      _ext('受付が来院登録：${p.name} ${r.detail} 実施 → 次回 ${jd(nx)}（周期$cyc日）');
+      toast('来院を登録しました。健康手帳の次回予定日が ${jd(nx)} に更新されました');
+    } else {
+      _ext('受付が来院登録：${r.time} ${r.menu}');
+      toast('来院を登録しました');
+    }
+    _commit();
+  }
+
+  void evApprove() {
+    final t = s.tpls.firstWhere((t) => t.id == 't2');
+    t.approved = !t.approved;
+    _ext('院長がテンプレート「${t.name}」を${t.approved ? '承認' : '承認取消'}');
+    _commit();
+  }
+
+  void evNews() {
+    final t = s.tpls.firstWhere((t) => t.id == 't2');
+    if (!t.approved) {
+      toast('承認されていないテンプレートは配信できません（REQ-017）');
+      _ext('配信を拒否：テンプレート「${t.name}」は承認待ち');
+      _commit();
+      return;
+    }
+    var cnt = 0;
+    for (final o in s.owners.values.toList()) {
+      if (o.deleted || !o.isMember('c1')) continue;
+      cnt++;
+      _notify(o.id, title: '${clinics['c1']}｜${t.name}', body: t.body, kind: 'お知らせ');
+    }
+    _ext('病院がお知らせ「${t.name}」を配信（対象 $cnt名）');
+    _commit();
+  }
+
+  void evClose() {
+    Reservation? r;
+    for (final x in myUpcomingRes()) {
+      if (x.date.compareTo(today) > 0) {
+        r = x;
+        break;
+      }
+    }
+    if (r == null) {
+      toast('明日以降のあなたの予約がありません');
+      return;
+    }
+    s.closed[r.clinic] = [...?s.closed[r.clinic], r.date]..sort();
+    _notify(r.owner,
+        title: '${clinics[r.clinic]}｜休診のご連絡',
+        body: '${jd(r.date)}は休診となりました。ご予約（${r.time} ${r.menu}）の変更をお願いします。',
+        kind: 'お知らせ',
+        link: ResLink(clinic: r.clinic, menu: r.menu, pet: r.pet, detail: r.detail.isEmpty ? null : r.detail));
+    _ext('受付が ${jd(r.date)} を休診に設定 → 既存予約の飼い主へ連絡');
+    _commit();
+  }
+
+  void reset(String sc) {
+    final fb = s.fb;
+    s = seed(sc);
+    s.fb = fb;
+    push = null;
+    draft = ResDraft();
+    chat.clear();
+    authView = 'welcome';
+    tab = sc == 'C' ? 2 : 0;
+    if (sc == 'C') {
+      draft
+        ..clinic = 'c1'
+        ..menu = '予防'
+        ..pet = 'p-komugi'
+        ..detail = '混合ワクチン'
+        ..date = addDays(today, 3);
+    }
+    _commit();
+    toast('シナリオ$scの初期データに戻しました');
+  }
+
+  // ---------- フィードバック（REQ-025） ----------
+  void addFeedback({required String screen, required String device, required String kind, required String text, Uint8List? shot}) {
+    final n = DateTime.now();
+    final at = '${n.year}/${n.month}/${n.day} ${nowHm()}（模擬日付 $today）';
+    s.fb.insert(0, FeedbackItem(screen: screen, device: device, at: at, kind: kind, text: text, shot: shot));
+    _commit();
+    toast('指摘を送信しました');
+  }
+
+  String feedbackCsv() {
+    String q(String x) => '"${x.replaceAll('"', '""')}"';
+    return ['画面ID,種類,内容,日時,端末,画像', ...s.fb.map((f) => [f.screen, f.kind, f.text, f.at, f.device, (f.hasShot || f.shot != null) ? 'あり' : ''].map(q).join(','))].join('\n');
+  }
+
+  @override
+  void dispose() {
+    _pushTimer?.cancel();
+    _toasts.close();
+    super.dispose();
+  }
+}
+
+/// 画面からストアを参照する
+class StoreScope extends InheritedNotifier<AppStore> {
+  const StoreScope({super.key, required AppStore store, required super.child}) : super(notifier: store);
+  static AppStore of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<StoreScope>()!.notifier!;
+  static AppStore read(BuildContext c) => c.getInheritedWidgetOfExactType<StoreScope>()!.notifier!;
+}

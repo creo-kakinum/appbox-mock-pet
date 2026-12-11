@@ -1,0 +1,48 @@
+# 要件定義書 7.3 の配信方法（Firebase）で配る場合（任意・手動実行）
+# 事前に GitHub の Settings > Secrets に次を登録する：
+#   FIREBASE_SERVICE_ACCOUNT … Firebase プロジェクトのサービスアカウント JSON
+#   FIREBASE_PROJECT_ID      … プロジェクト ID
+#   FIREBASE_ANDROID_APP_ID  … Firebase に登録した Android アプリの App ID（1:xxxx:android:xxxx）
+#   TESTER_GROUP             … App Distribution のテスターグループ名（例：customer）
+name: firebase-distribute
+
+on:
+  workflow_dispatch:
+
+jobs:
+  firebase:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: |
+          flutter create --platforms=android,web --org jp.co.creo --project-name vet_member_app .
+          sed -i 's/android:label="[^"]*"/android:label="さくら動物病院(モック)"/' android/app/src/main/AndroidManifest.xml
+          flutter pub get
+          flutter build apk --release --dart-define=APP_ENV=mock
+          flutter build web --release --dart-define=APP_ENV=mock
+          mkdir -p build/web/html-mock && cp -r html_mock/. build/web/html-mock/
+
+      - name: iPhone 用 Web アプリと管理Web を Firebase Hosting へ
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ secrets.FIREBASE_PROJECT_ID }}
+          channelId: live
+
+      - name: Android APK を Firebase App Distribution でテスターへ
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          groups: ${{ secrets.TESTER_GROUP }}
+          file: build/app/outputs/flutter-apk/app-release.apk
+          releaseNotes: "モック版 ${{ github.sha }}"
