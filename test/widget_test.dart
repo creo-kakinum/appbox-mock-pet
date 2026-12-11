@@ -69,6 +69,8 @@ void main() {
   test('受付・順番待ち：受付すると番号が出て、呼び出しで順番が進む', () async {
     final st = await _store();
     st.s.checkins.removeWhere((c) => c.owner == 'o-demo');
+    st.s.closedWd['c1'] = []; // 実行日が定休日でもテストできるように
+    st.s.closed['c1'] = [];
     expect(st.checkIn(clinic: 'c1', pet: 'p-komugi', menu: '診療'), isNull);
     final c = st.myCheckin!;
     expect(c.no, 4);
