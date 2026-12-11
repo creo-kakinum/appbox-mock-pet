@@ -33,6 +33,21 @@ class AppStore extends ChangeNotifier {
   bool scanning = false;
   bool showOsDialog = false;
 
+  /// 起動時のスプラッシュ画面を表示中か
+  bool splash = true;
+
+  void endSplash() {
+    splash = false;
+    notifyListeners();
+  }
+
+  /// アプリの再起動（操作パネル：スプラッシュから表示し直す）
+  void restartApp() {
+    splash = true;
+    push = null;
+    notifyListeners();
+  }
+
   // AI相談（端末メモリ内のみ）
   final List<ChatMsg> chat = [];
   bool chatBusy = false;

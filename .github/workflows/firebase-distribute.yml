@@ -25,6 +25,10 @@ jobs:
       - run: |
           flutter create --platforms=android,web --org jp.co.creo --project-name vet_member_app .
           sed -i 's/android:label="[^"]*"/android:label="さくら動物病院(モック)"/' android/app/src/main/AndroidManifest.xml
+          for f in android/app/src/main/res/drawable/launch_background.xml android/app/src/main/res/drawable-v21/launch_background.xml; do
+            if [ -f "$f" ]; then sed -i 's#<item android:drawable="[^"]*" />#<item><color android:color="\#0B6E7F" /></item>#' "$f"; fi
+          done
+          sed -i 's#</head>#<style>html,body{background:\#0B6E7F;margin:0}</style><meta name="theme-color" content="\#0B6E7F"></head>#' web/index.html
           flutter pub get
           flutter build apk --release --dart-define=APP_ENV=mock
           flutter build web --release --dart-define=APP_ENV=mock

@@ -9,6 +9,7 @@ import 'data/store.dart';
 import 'ui/common.dart';
 import 'ui/gate_pages.dart';
 import 'ui/panel.dart';
+import 'ui/splash.dart';
 import 'ui/tabs.dart';
 
 Future<void> main() async {
@@ -78,6 +79,7 @@ class RootGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = StoreScope.of(context);
+    if (st.splash) return const SplashPage();
     if (st.meDeleted) return const DeletedPage();
     final o = st.me;
     if (o == null) {

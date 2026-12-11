@@ -42,6 +42,11 @@ jobs:
           sed -i 's/android:label="[^"]*"/android:label="さくら動物病院(モック)"/' android/app/src/main/AndroidManifest.xml
           sed -i 's#<title>[^<]*</title>#<title>さくら動物病院（モック）</title>#' web/index.html
           sed -i 's#name="apple-mobile-web-app-title" content="[^"]*"#name="apple-mobile-web-app-title" content="さくら動物病院"#' web/index.html
+          # 起動直後（Flutterが動き出す前）の背景をスプラッシュと同じ色に
+          for f in android/app/src/main/res/drawable/launch_background.xml android/app/src/main/res/drawable-v21/launch_background.xml; do
+            if [ -f "$f" ]; then sed -i 's#<item android:drawable="[^"]*" />#<item><color android:color="\#0B6E7F" /></item>#' "$f"; fi
+          done
+          sed -i 's#</head>#<style>html,body{background:\#0B6E7F;margin:0}</style><meta name="theme-color" content="\#0B6E7F"></head>#' web/index.html
 
       - run: flutter pub get
 

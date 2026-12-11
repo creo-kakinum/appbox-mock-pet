@@ -60,6 +60,11 @@ class _ScenarioPanelPageState extends State<ScenarioPanelPage> {
               child: Text('次の通知日まで（${jd(nt.d)}）'),
             ),
         ]),
+        h('アプリ'),
+        btn('アプリを再起動（スプラッシュ画面から表示）', () {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          st.restartApp();
+        }),
         h('病院側の出来事'),
         btn('受付が次の方を呼び出す（順番待ちが進む）', st.evCallNext),
         btn('受付が今日の予約を「来院」で登録（次回予定日を計算・スタンプ付与）', st.evVisit),

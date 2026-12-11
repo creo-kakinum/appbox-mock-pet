@@ -110,6 +110,15 @@ textarea.in{min-height:96px;line-height:1.5}textarea.mono{font:13px/1.5 ui-monos
 .stamps{display:flex;justify-content:space-evenly;margin:12px 0 8px}.stamps span{width:48px;height:48px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:var(--line)}.stamps span.on{background:var(--acc);border-color:var(--acc);color:#fff}.stamps svg{fill:currentColor;stroke:none}
 .cert{background:#fff;color:#111;border:2px solid var(--pri);border-radius:14px;padding:18px;margin-bottom:12px}.cert hr{border:0;border-top:1px solid #ddd;margin:12px 0}
 .seal{width:64px;height:64px;border-radius:50%;border:2px solid #c23b2b;color:#c23b2b;display:grid;place-items:center;text-align:center;font-size:11px;font-weight:800;line-height:1.2}
+.splash{position:absolute;inset:0;z-index:40;background:linear-gradient(135deg,#0b6e7f,#0f4b57);color:#fff;display:grid;place-items:center}
+.sp-in{text-align:center;animation:spIn .9s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes spIn{from{opacity:0;transform:scale(.82)}}
+.sp-logo{position:relative;width:112px;height:112px;margin:0 auto 22px;background:#fff;border-radius:30px;display:grid;place-items:center;box-shadow:0 10px 24px rgba(0,0,0,.25)}
+.sp-logo span{font:800 56px "M PLUS Rounded 1c";color:#0b6e7f}.sp-logo i{position:absolute;right:14px;bottom:12px;width:30px;height:30px;border-radius:50%;background:#e8603c;display:grid;place-items:center;color:#fff}.sp-logo i svg{width:18px;height:18px;fill:#fff;stroke:none}
+.sp-name{font:800 26px "M PLUS Rounded 1c";letter-spacing:.08em}.sp-sub{opacity:.75;letter-spacing:.3em;margin-top:4px}
+.sp-foot{position:absolute;left:0;right:0;bottom:40px;text-align:center;font-size:12px;opacity:.8;animation:spIn .9s both}
+.sp-spin{width:22px;height:22px;margin:0 auto 14px;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 .prop{border:2px solid var(--acc);border-radius:14px;padding:12px;background:var(--card);align-self:stretch}
 </style>
 <section class="col" id="colApp"><h2>飼い主向けスマホアプリ（Flutterアプリと同じ画面構成）</h2>
@@ -323,7 +332,7 @@ async function seed(scn){
 // 画面の状態（この端末だけ）
 // =====================================================================
 let SU_N=1;const suDef=()=>({suN:'模擬 一子',suE:`tester${SU_N}@example.com`,suP:'mock1234',suP2:'mock1234',suOK:true});
-const UI={app:'home',auth:'welcome',adm:'today',petSel:null,rv:{},reportPrev:true,admDate:null,ownerQ:'',ownerSel:null,pendingJoin:null,sheet:'',osd:false,push:null,seen:null,chat:[],chatBusy:false,proposal:null,ai:{},csvOut:''};
+const UI={splash:true,app:'home',auth:'welcome',adm:'today',petSel:null,rv:{},reportPrev:true,admDate:null,ownerQ:'',ownerSel:null,pendingJoin:null,sheet:'',osd:false,push:null,seen:null,chat:[],chatBusy:false,proposal:null,ai:{},csvOut:''};
 const FORM={};const fv=(k,d='')=>FORM[k]??d;
 document.addEventListener('input',e=>{if(e.target.dataset.k)FORM[e.target.dataset.k]=e.target.type==='checkbox'?e.target.checked:e.target.value});
 document.addEventListener('change',e=>{if(e.target.dataset.k)FORM[e.target.dataset.k]=e.target.type==='checkbox'?e.target.checked:e.target.value});
@@ -340,7 +349,7 @@ function checkIncoming(){const o=me();if(!o)return;const mine=L('notes').filter(
 // =====================================================================
 const IC={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',ai:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/>',ck:'<path d="M9 3h6v3H9z"/><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 13l2 2 4-4"/>',idc:'<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="9" cy="12" r="2"/><path d="M14 11h4M14 14h3"/>',tk:'<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M13 8v2M13 12v2M13 16v1"/>',pin:'<path d="M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>',paw:'<circle cx="8" cy="7.5" r="1.6"/><circle cx="16" cy="7.5" r="1.6"/><circle cx="5" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/><path d="M12 12c-3 0-5 3-5 5 0 1.5 1.5 2 2.5 2s1.5-.5 2.5-.5 1.5.5 2.5.5 2.5-.5 2.5-2c0-2-2-5-5-5z"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" width="24" height="24">${IC[k]}</svg>`;
-const SCR={welcome:'APP-00 はじめに',signup:'APP-01 会員登録・規約同意',consent:'APP-01 規約の再同意',notif:'APP-02 通知の許可',login:'APP-03 ログイン',home:'APP-04 ホーム',card:'APP-05 診察券',qr:'APP-06 QR読み取り',pets:'APP-07 ペット健康手帳',pet:'APP-08 ペット詳細',reserve:'APP-09 予約',myres:'APP-10 予約一覧',inbox:'APP-11 お知らせ',settings:'APP-12 設定',petAdd:'APP-13 ペット登録',deleted:'APP-14 削除完了',ai:'APP-15 AI相談',checkin:'APP-16 受付・順番待ち',quest:'APP-17 Web問診票',coupon:'APP-18 クーポン',clinic:'APP-19 病院の情報',cert:'APP-20 予防接種証明書'};
+const SCR={welcome:'APP-00 はじめに',signup:'APP-01 会員登録・規約同意',consent:'APP-01 規約の再同意',notif:'APP-02 通知の許可',login:'APP-03 ログイン',home:'APP-04 ホーム',card:'APP-05 診察券',qr:'APP-06 QR読み取り',pets:'APP-07 ペット健康手帳',pet:'APP-08 ペット詳細',reserve:'APP-09 予約',myres:'APP-10 予約一覧',inbox:'APP-11 お知らせ',settings:'APP-12 設定',petAdd:'APP-13 ペット登録',deleted:'APP-14 削除完了',splash:'APP-SP スプラッシュ',ai:'APP-15 AI相談',checkin:'APP-16 受付・順番待ち',quest:'APP-17 Web問診票',coupon:'APP-18 クーポン',clinic:'APP-19 病院の情報',cert:'APP-20 予防接種証明書'};
 
 function frame(title,body,{nav=true,id,back,right=true}={}){
   const o=me();const un=o?L('notes').filter(n=>n.owner===o.id&&!n.read).length:0;const a=UI.app;
@@ -350,6 +359,7 @@ function frame(title,body,{nav=true,id,back,right=true}={}){
   ${p?`<button class="push" data-a="openNote" data-id="${p.id}"><span class="ic">さ</span><span><b>${esc(p.title)}</b><span style="display:block;font-size:13px">${esc(p.body)}</span><small class="mute">今・タップして開く</small></span></button>`:''}${UI.sheet}${UI.osd?osdV():''}`;
 }
 function appView(){
+  if(UI.splash)return splashV();
   if(!S.cfg)return setupV('app');
   const o=me();
   if(!o){if(sess.owner&&S.owners[sess.owner]?.deleted)return frame('アカウント削除',`<div class="empty"><h3>削除が完了しました</h3><p>個人データを削除し、登録メール宛に完了通知を送りました。</p><button class="btn" data-a="logoutOwner">最初の画面へ</button></div>`,{nav:false,id:'deleted'});
@@ -361,6 +371,8 @@ function appView(){
   return fn();
 }
 const TERMS=`<div class="c" style="max-height:220px;overflow:auto;font-size:13px"><h4>利用規約（第${S.cfg?.termsVer||1}版）</h4><p>本アプリは、さくら動物病院（以下「当院」）が提供する会員アプリです。診察券の表示、ペットの予防記録の確認、予約、お知らせの受信、AIによる案内に利用できます。AIによる案内は一般的な情報であり、診断や治療の判断ではありません。</p><h4>プライバシーポリシー</h4><p>当院は、飼い主様の氏名・連絡先・ペットの情報・予約と予防の記録を、予防の案内と予約の受付のために利用します。他の病院から閲覧されることはありません。AIには氏名・連絡先など個人を特定できる情報を送りません。削除の申請から30日以内に削除します。</p></div>`;
+function splashV(){return `<div class="splash" data-scr="splash"><div class="sp-in"><div class="sp-logo"><span>さ</span><i>${svg('paw')}</i></div><div class="sp-name">さくら動物病院</div><div class="sp-sub">会員アプリ</div></div><div class="sp-foot"><div class="sp-spin"></div><div>ペットの予防と予約を、もっとかんたんに</div></div></div>`}
+function startSplash(){UI.splash=true;UI.push=null;renderApp();clearTimeout(UI.spT);UI.spT=setTimeout(()=>{UI.splash=false;renderApp()},1800)}
 function welcomeV(){return frame('さくら動物病院',`<div style="text-align:center;padding:26px 0 10px"><div class="ava" style="margin:auto;background:var(--pri);width:84px;height:84px;font-size:34px">さ</div><h2 class="rnd" style="margin:14px 0 4px">さくら動物病院アプリ</h2><p class="mute">予防の時期のお知らせ・予約・診察券</p></div>${UI.pendingJoin?`<div class="alert">受付のQRを読み取りました：<b>${CL[UI.pendingJoin]}</b>。会員登録またはログインすると、この病院の診察券が入ります。</div>`:''}<button class="btn acc w" data-a="quickLogin" data-v="demo@example.com">テスト用アカウントでログイン（検証 太郎）</button><div style="height:8px"></div><button class="btn ghost w" data-a="quickLogin" data-v="sakura@example.com">もう1人のアカウントでログイン（仮名 さくら）</button><div style="height:16px"></div><button class="btn w" data-a="auth" data-v="signup">はじめての方（会員登録）</button><div style="height:10px"></div><button class="btn line w" data-a="auth" data-v="login">ログイン</button>`,{nav:false,id:'welcome'})}
 function signupV(){const e=UI.authErr;return frame('会員登録',`<label class="lbl" for="suN">お名前 *</label><input class="in" id="suN" data-k="suN" value="${esc(fv('suN',suDef().suN))}" autocomplete="name" placeholder="例：模擬 一子"><label class="lbl" for="suE">メールアドレス *</label><input class="in" id="suE" data-k="suE" type="email" value="${esc(fv('suE',suDef().suE))}" autocomplete="email" placeholder="例：tester1@example.com"><label class="lbl" for="suP">パスワード *（8文字以上）</label><input class="in" id="suP" data-k="suP" type="password" value="${esc(fv('suP',suDef().suP))}" autocomplete="new-password"><label class="lbl" for="suP2">パスワード（確認） *</label><input class="in" id="suP2" data-k="suP2" type="password" value="${esc(fv('suP2',suDef().suP2))}" autocomplete="new-password">${TERMS}<label class="row" style="margin:8px 0"><input type="checkbox" data-k="suOK" ${fv('suOK',true)?'checked':''} style="width:22px;height:22px"> 利用規約とプライバシーポリシーに同意します</label>${e?`<div class="alert bad">${e.map(esc).join('<br>')}</div>`:''}<button class="btn w" data-a="signup">登録する</button><p class="mute">検証用です。普段お使いのパスワードは使わないでください。</p>`,{nav:false,id:'signup',back:'welcome'})}
 function loginV(){const e=UI.authErr;return frame('ログイン',`<label class="lbl" for="liE">メールアドレス</label><input class="in" id="liE" data-k="liE" type="email" value="${esc(fv('liE','demo@example.com'))}" autocomplete="email"><label class="lbl" for="liP">パスワード</label><input class="in" id="liP" data-k="liP" type="password" value="${esc(fv('liP','mock1234'))}" autocomplete="current-password">${e?`<div class="alert bad">${e.map(esc).join('<br>')}</div>`:''}<button class="btn w" style="margin-top:12px" data-a="login">ログイン</button><p class="mute">テスト用アカウントはシナリオ操作パネルに一覧があります。</p>`,{nav:false,id:'login',back:'welcome'})}
@@ -635,6 +647,7 @@ function pnlView(){
   if(!S.cfg)return `<h4>検証データ</h4>${B.db&&!B.loaded?'<p class="mute">共有データを読み込み中…</p>':`<p>まだ検証データがありません。</p><button class="btn w" data-a="reset" data-v="B">初期データを作成（シナリオB）</button>`}`;
   const nt=nextTrigger();const off=diff(realToday(),today());
   return `<h4>模擬日付（日付の経過）</h4><div class="big">${jd(today())}</div><div class="mute">${off?`実際の日付より ${off} 日進んでいます`:'実際の日付と同じです'}</div><div class="row" style="margin-top:6px"><button class="btn sm" data-a="adv" data-n="1">＋1日</button><button class="btn sm" data-a="adv" data-n="7">＋7日</button><button class="btn sm" data-a="adv" data-n="30">＋30日</button>${nt?`<button class="btn sm acc" data-a="adv" data-n="${nt.n}">次の通知日まで（${jd(nt.d)}）</button>`:''}</div>
+  <h4>アプリ</h4><button class="btn sm ghost w" data-a="restartApp">アプリを再起動（スプラッシュ画面から表示）</button>
   <h4>外部システム・病院の出来事</h4>
   <button class="btn sm ghost w" data-a="evCancel">電話の飼い主が予約を取り消す（キャンセル待ちに通知）</button>
   <button class="btn sm ghost w" data-a="evExt">予約サービスから予約を受信（REQ-021）</button>
@@ -729,6 +742,7 @@ document.addEventListener('click',async e=>{
     ics(){const r=S.res[id];if(r)toast(`カレンダーに「${jd(r.date)} ${r.time} ${r.menu}」を追加しました`)},
     openNote(){const n=S.notes[id];if(!n)return;UI.push=null;if(!n.read)put('notes',{...n,read:true});if(n.link){UI.rv={...n.link,pet:n.link.pet||petsOf(o.id)[0]?.id,from:true};UI.keepRv=true;goApp('reserve')}else goApp('inbox')},
     readAll(){L('notes').filter(n=>n.owner===o.id&&!n.read).forEach(n=>put('notes',{...n,read:true}))},
+    restartApp(){startSplash()},
     // ---- 追加機能 ----
     checkIn(){const cl=o.members?.[0]?.clinic;if(!cl)return;if(myCk()){toast('本日は受付済みです');return}if(isClosed(cl,today())){toast('本日は休診日です');return}const tr=L('res').find(r=>r.owner===o.id&&r.date===today()&&r.status==='予約');const ps=petsOf(o.id);const no=Math.max(0,...L('checkins').filter(x=>x.clinic===cl&&x.date===today()).map(x=>x.no))+1;put('checkins',{id:uid('ck'),owner:o.id,pet:tr?.pet||fv('ckP',ps[0]?.id),clinic:tr?.clinic||cl,date:today(),no,menu:tr?.menu||fv('ckM','診療'),status:'待ち'});ext(`${CL[cl]}：${o.name} 様がアプリで受付（受付番号 ${no}）`);toast(`受付しました。受付番号は ${no} 番です`)},
     ckCancel(){const c=myCk();if(c){del('checkins',c.id);ext(`受付番号 ${c.no} 番の受付を取り消し`)}},
@@ -861,7 +875,7 @@ $('fbBtn').addEventListener('click',async()=>{
 // =====================================================================
 // 起動
 // =====================================================================
-localLoad();route();render();
+localLoad();route();render();startSplash();
 setInterval(()=>{const sb=$('screen')?.querySelector('.sbar span');if(sb)sb.textContent=hm()},30000);
 if(!S.cfg){seed('B').then(()=>{UI.seen=null;render()})}
 }
