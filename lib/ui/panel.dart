@@ -69,6 +69,8 @@ class _ScenarioPanelPageState extends State<ScenarioPanelPage> {
         btn('受付が次の方を呼び出す（順番待ちが進む）', st.evCallNext),
         btn('受付が今日の予約を「来院」で登録（次回予定日を計算・スタンプ付与）', st.evVisit),
         btn('病院がクーポンを配信（ノミ・ダニ予防薬 10%オフ）', st.evCoupon),
+        btn('病院が予防フォローを送信（予定日を過ぎた・近いのに未予約の飼い主へ）', st.evFollow),
+        btn('招待した家族が参加する', st.evFamilyJoin),
         btn('受付があなたの予約日を休診にする（連絡が届く）', st.evClose),
         btn('院長がお知らせテンプレートを${tpl.approved ? '承認取消' : '承認'}（現在：${tpl.approved ? '承認済' : '承認待ち'}）', st.evApprove),
         btn('病院がお知らせ「${tpl.name}」を配信', st.evNews),

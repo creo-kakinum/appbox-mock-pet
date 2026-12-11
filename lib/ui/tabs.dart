@@ -4,6 +4,7 @@ import '../core/dates.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'ai_page.dart';
+import 'diff_pages.dart';
 import 'extra_pages.dart';
 import 'common.dart';
 import 'sub_pages.dart';
@@ -308,7 +309,7 @@ class ReserveTab extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 6,
           crossAxisSpacing: 6,
-          childAspectRatio: 2,
+          childAspectRatio: 1.7,
           children: [
             for (final t in kTimes)
               Builder(builder: (_) {
@@ -321,7 +322,7 @@ class ReserveTab extends StatelessWidget {
                     foregroundColor: sel ? Colors.white : (full ? Colors.black38 : Colors.black87),
                   ),
                   onPressed: () => st.updateDraft((x) => x.time = t),
-                  child: Text(full ? '$t\n満' : t, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.1)),
+                  child: Text(full ? '$t\n満' : '$t\n${crowdShort(st, d.clinic!, d.date!, t)}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, height: 1.1)),
                 );
               }),
           ],

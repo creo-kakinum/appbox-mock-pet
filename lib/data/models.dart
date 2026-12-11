@@ -41,6 +41,37 @@ class Membership {
       Membership(clinic: j['clinic'] as String, no: j['no'] as String, at: j['at'] as String);
 }
 
+/// 家族共有のメンバー
+class FamilyMember {
+  FamilyMember({required this.name, required this.email, this.notify = true, this.joined = false});
+  final String name;
+  final String email;
+  bool notify;
+  bool joined;
+  Json toJson() => {'name': name, 'email': email, 'notify': notify, 'joined': joined};
+  factory FamilyMember.fromJson(Json j) =>
+      FamilyMember(name: j['name'] as String, email: j['email'] as String, notify: (j['notify'] as bool?) ?? true, joined: (j['joined'] as bool?) ?? false);
+}
+
+/// おうちで飲ませるお薬（病院が処方したものを登録）
+class Med {
+  Med({required this.id, required this.pet, required this.name, required this.every, required this.last, required this.stock});
+  final String id;
+  final String pet;
+  final String name;
+  final int every; // 何日ごと
+  String last; // 最後に飲ませた日
+  int stock; // 残り回数
+  Json toJson() => {'id': id, 'pet': pet, 'name': name, 'every': every, 'last': last, 'stock': stock};
+  factory Med.fromJson(Json j) => Med(
+      id: j['id'] as String,
+      pet: j['pet'] as String,
+      name: j['name'] as String,
+      every: (j['every'] as num).toInt(),
+      last: j['last'] as String,
+      stock: (j['stock'] as num).toInt());
+}
+
 /// 飼い主（アプリ会員とアプリ未登録の両方）
 class Owner {
   Owner({
@@ -56,7 +87,9 @@ class Owner {
     this.deleted = false,
     this.stamps = 0,
     List<Membership>? members,
-  }) : members = members ?? [];
+    List<FamilyMember>? family,
+  })  : members = members ?? [],
+        family = family ?? [];
   final String id;
   String name;
   String email;
@@ -70,12 +103,16 @@ class Owner {
   int stamps;
   List<Membership> members;
 
+  /// 家族共有（招待した家族）
+  List<FamilyMember> family;
+
   bool isMember(String c) => members.any((m) => m.clinic == c);
 
   Json toJson() => {
         'id': id, 'name': name, 'email': email, 'password': password, 'phone': phone, 'app': app,
         'consentVer': consentVer, 'notif': notif, 'deleteAt': deleteAt, 'deleted': deleted, 'stamps': stamps,
         'members': members.map((e) => e.toJson()).toList(),
+        'family': family.map((e) => e.toJson()).toList(),
       };
   factory Owner.fromJson(Json j) => Owner(
         id: j['id'] as String,
@@ -90,25 +127,32 @@ class Owner {
         deleted: (j['deleted'] as bool?) ?? false,
         stamps: ((j['stamps'] as num?) ?? 0).toInt(),
         members: _list(j['members'], Membership.fromJson),
+        family: _list(j['family'], FamilyMember.fromJson),
       );
 }
 
 class Pet {
-  Pet({required this.id, required this.owner, required this.name, required this.sp, required this.breed, required this.birth});
+  Pet({required this.id, required this.owner, required this.name, required this.sp, required this.breed, required this.birth, this.features = '', this.chip = ''});
   final String id;
   final String owner;
   final String name;
   final String sp;
   final String breed;
   final String birth;
-  Json toJson() => {'id': id, 'owner': owner, 'name': name, 'sp': sp, 'breed': breed, 'birth': birth};
+
+  /// 迷子・災害カード用（毛色・特徴、マイクロチップ番号）
+  String features;
+  String chip;
+  Json toJson() => {'id': id, 'owner': owner, 'name': name, 'sp': sp, 'breed': breed, 'birth': birth, 'features': features, 'chip': chip};
   factory Pet.fromJson(Json j) => Pet(
       id: j['id'] as String,
       owner: j['owner'] as String,
       name: j['name'] as String,
       sp: j['sp'] as String,
       breed: j['breed'] as String,
-      birth: j['birth'] as String);
+      birth: j['birth'] as String,
+      features: (j['features'] as String?) ?? '',
+      chip: (j['chip'] as String?) ?? '');
 }
 
 /// 予防記録
@@ -355,6 +399,7 @@ class AppState {
     required this.checkins,
     required this.weights,
     required this.coupons,
+    required this.meds,
   });
 
   String scenario;
@@ -383,9 +428,10 @@ class AppState {
   List<Checkin> checkins;
   List<Weight> weights;
   List<Coupon> coupons;
+  List<Med> meds;
 
   Json toJson() => {
-        'v': 3,
+        'v': 4,
         'scenario': scenario,
         'today': today,
         'termsVer': termsVer,
@@ -408,10 +454,11 @@ class AppState {
         'checkins': checkins.map((e) => e.toJson()).toList(),
         'weights': weights.map((e) => e.toJson()).toList(),
         'coupons': coupons.map((e) => e.toJson()).toList(),
+        'meds': meds.map((e) => e.toJson()).toList(),
       };
 
   factory AppState.fromJson(Json j) {
-    if (((j['v'] as num?) ?? 0).toInt() != 3) throw const FormatException('old version');
+    if (((j['v'] as num?) ?? 0).toInt() != 4) throw const FormatException('old version');
     return AppState(
       scenario: j['scenario'] as String,
       today: j['today'] as String,
@@ -435,6 +482,7 @@ class AppState {
       checkins: _list(j['checkins'], Checkin.fromJson),
       weights: _list(j['weights'], Weight.fromJson),
       coupons: _list(j['coupons'], Coupon.fromJson),
+      meds: _list(j['meds'], Med.fromJson),
     );
   }
 }

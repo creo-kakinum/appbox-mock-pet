@@ -4,6 +4,7 @@ import '../core/dates.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'common.dart';
+import 'diff_pages.dart';
 import 'sub_pages.dart';
 import 'tabs.dart';
 
@@ -514,6 +515,7 @@ class HomeMenu extends StatelessWidget {
     final st = StoreScope.of(context);
     final ck = st.myCheckin;
     final coupons = st.myCoupons.where((c) => !c.used && c.until.compareTo(st.today) >= 0).length;
+    final meds = st.myMeds.where((m) => st.medDue(m).compareTo(st.today) <= 0).length;
     Widget item(IconData i, String l, Widget page, {String? badge}) => InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () => push(context, page),
@@ -535,13 +537,18 @@ class HomeMenu extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
-        childAspectRatio: 1.25,
+        childAspectRatio: 1.15,
         children: [
           item(Icons.how_to_reg_outlined, ck == null ? '受付する' : '受付 ${ck.no}番', const CheckinPage(), badge: ck == null ? null : (ck.status == '診察中' ? '!' : '${st.aheadOf(ck)}')),
           item(Icons.badge_outlined, '診察券', const CardPage()),
           item(Icons.local_offer_outlined, 'クーポン', const CouponPage(), badge: coupons == 0 ? null : '$coupons'),
           item(Icons.event_note_outlined, '予約一覧', const MyResPage()),
           item(Icons.local_hospital_outlined, '病院の情報', const ClinicInfoPage()),
+          item(Icons.event_repeat, '予防プラン', const PlanPage()),
+          item(Icons.medication_outlined, 'おうちのお薬', const MedsPage(), badge: meds == 0 ? null : '$meds'),
+          item(Icons.query_stats, '混雑予報', const CrowdPage()),
+          item(Icons.family_restroom, '家族共有', const FamilyPage()),
+          item(Icons.badge_outlined, '迷子カード', PetCardPage(petId: st.myPets.isEmpty ? '' : st.myPets.first.id)),
           item(Icons.qr_code_scanner, '病院を追加', const QrPage()),
         ],
       ),

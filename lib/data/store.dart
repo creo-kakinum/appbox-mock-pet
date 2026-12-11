@@ -142,6 +142,9 @@ class AppStore extends ChangeNotifier {
       });
     }
     _ext('→ ${o.name} 様へ通知：$title');
+    for (final f in o.family) {
+      if (f.joined && f.notify && (kind == 'リマインド' || kind == '予約')) _ext('　→ 家族共有：${f.name}さんにも通知');
+    }
   }
 
   Tpl? _approved(String kind) {
@@ -568,6 +571,15 @@ class AppStore extends ChangeNotifier {
             kind: '予約');
       }
     }
+    for (final m in s.meds) {
+      final due = addDays(m.last, m.every);
+      final k = 'med_${m.id}_$due';
+      if (inRange(due) && s.sent[k] != true) {
+        s.sent[k] = true;
+        final p = petOf(m.pet);
+        if (p != null) _notify(p.owner, title: 'お薬の日です', body: '今日は${p.name}ちゃんの「${m.name}」を飲ませる日です。飲ませたらアプリで記録してください。', kind: 'リマインド');
+      }
+    }
     s.today = to;
     for (final o in s.owners.values) {
       final da = o.deleteAt;
@@ -755,6 +767,182 @@ class AppStore extends ChangeNotifier {
     }
     _commit();
     toast('シナリオ$scの初期データに戻しました');
+  }
+
+  // ---------- 差別化：年間予防プランとまとめて予約 ----------
+  /// 今後1年間の予防予定（周期から自動で展開）
+  List<({String pet, String type, String date, String clinic, bool booked})> planItems() {
+    final o = me;
+    if (o == null) return [];
+    final end = addDays(today, 365);
+    final out = <({String pet, String type, String date, String clinic, bool booked})>[];
+    for (final r in s.recs) {
+      final p = petOf(r.pet);
+      if (p == null || p.owner != o.id) continue;
+      final cyc = s.cyc[p.sp]?[r.type] ?? 365;
+      var d = r.next;
+      var guard = 0;
+      while (d.compareTo(end) <= 0 && guard++ < 24) {
+        final dd = d;
+        final booked = s.res.any((x) => x.pet == p.id && x.detail == r.type && x.status == '予約' && diffDays(dd, x.date).abs() <= 14);
+        out.add((pet: p.id, type: r.type, date: d, clinic: r.clinic, booked: booked));
+        d = addDays(d, cyc);
+      }
+    }
+    out.sort((a, b) => a.date.compareTo(b.date));
+    return out;
+  }
+
+  /// まだ予約していない直近の予防を、予定日以降で一番近い空き枠にまとめて予約する
+  List<String> bulkBook({int count = 3, String prefer = '10:00'}) {
+    final o = me;
+    if (o == null) return [];
+    final done = <String>[];
+    final todo = planItems().where((x) => !x.booked && x.date.compareTo(addDays(today, 120)) <= 0).take(count).toList();
+    for (final it in todo) {
+      final clinic = o.isMember(it.clinic) ? it.clinic : (o.members.isEmpty ? null : o.members.first.clinic);
+      if (clinic == null) continue;
+      var d = it.date.compareTo(today) <= 0 ? addDays(today, 1) : it.date;
+      String? slot;
+      for (var k = 0; k < 14 && slot == null; k++, d = addDays(d, 1)) {
+        if (isClosed(clinic, d)) continue;
+        final times = [prefer, ...kTimes.where((t) => t != prefer)];
+        for (final t in times) {
+          if (!isFull(clinic, d, t, '予防')) {
+            slot = t;
+            break;
+          }
+        }
+        if (slot != null) {
+          _addReservation(o.id, it.pet, clinic, '予防', it.type, d, slot, '予防プラン');
+          done.add('${jd(d)} $slot ${petOf(it.pet)?.name}・${it.type}');
+        }
+      }
+    }
+    if (done.isNotEmpty) _ext('${o.name} 様が予防プランから ${done.length}件をまとめて予約');
+    _commit();
+    return done;
+  }
+
+  // ---------- 差別化：おうちのお薬リマインダー ----------
+  List<Med> get myMeds => s.meds.where((m) => petOf(m.pet)?.owner == s.session).toList();
+  String medDue(Med m) => addDays(m.last, m.every);
+
+  void giveMed(Med m) {
+    m.last = today;
+    if (m.stock > 0) m.stock--;
+    _ext('${me?.name ?? ''} 様が「${m.name}」を飲ませた記録（残り${m.stock}回）');
+    if (m.stock <= 1) {
+      _notify(petOf(m.pet)!.owner,
+          title: 'お薬が残り少なくなりました',
+          body: '${petOf(m.pet)?.name}ちゃんの「${m.name}」は残り${m.stock}回です。処方のご予約はこちらから。',
+          kind: 'リマインド',
+          link: ResLink(clinic: me?.members.isEmpty ?? true ? 'c1' : me!.members.first.clinic, menu: '予防', pet: m.pet));
+    }
+    _commit();
+    toast('飲ませた記録をつけました');
+  }
+
+  // ---------- 差別化：家族共有 ----------
+  String? addFamily(String name, String email) {
+    final o = me;
+    if (o == null) return 'ログインしてください';
+    final em = email.trim().toLowerCase();
+    if (name.trim().isEmpty) return '名前を入力してください';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(em)) return 'メールアドレスの形式が正しくありません';
+    if (o.family.any((f) => f.email == em)) return '招待済みです';
+    o.family.add(FamilyMember(name: name.trim(), email: em));
+    _ext('${o.name} 様が家族（${name.trim()}）を招待：招待メールを送信');
+    _commit();
+    toast('招待を送りました');
+    return null;
+  }
+
+  void removeFamily(FamilyMember f) {
+    me?.family.remove(f);
+    _commit();
+  }
+
+  void toggleFamilyNotify(FamilyMember f) {
+    f.notify = !f.notify;
+    _commit();
+  }
+
+  /// （モック）招待した家族が参加した
+  void evFamilyJoin() {
+    final o = me;
+    FamilyMember? f;
+    for (final x in o?.family ?? <FamilyMember>[]) {
+      if (!x.joined) f = x;
+    }
+    if (o == null || f == null) {
+      toast('参加待ちの家族がいません（設定 → 家族共有で招待してください）');
+      return;
+    }
+    f.joined = true;
+    _notify(o.id, title: '家族が参加しました', body: '${f.name}さんが家族共有に参加しました。予防のお知らせが届くようになります。', kind: 'お知らせ');
+    _commit();
+  }
+
+  // ---------- 差別化：混雑予報 ----------
+  /// 0.0（空き）〜1.0（混雑）。曜日・時間帯の傾向（模擬）と実際の予約数から出す
+  double crowd(String clinic, String date, String time) {
+    const base = {
+      '09:00': .55, '09:30': .7, '10:00': .75, '10:30': .6, '11:00': .45, '11:30': .35,
+      '16:00': .4, '16:30': .5, '17:00': .7, '17:30': .8, '18:00': .75, '18:30': .55,
+    };
+    final wd = weekdayOf(date);
+    final weekend = wd == 6 ? .2 : (wd == 1 ? .1 : 0.0);
+    final cap = kMenus.map((m) => capOf(clinic, m)).fold<int>(0, (a, b) => a + b);
+    final usedAll = kMenus.map((m) => used(clinic, date, time, m)).fold<int>(0, (a, b) => a + b);
+    final real = cap == 0 ? 1.0 : usedAll / cap;
+    return min(1.0, (base[time] ?? .5) * .6 + real * .5 + weekend);
+  }
+
+  static String crowdLabel(double v) => v >= .75 ? '混雑' : v >= .5 ? 'やや混' : '空き';
+
+  // ---------- 差別化：迷子・災害カード ----------
+  void updatePetCard(String petId, String features, String chip) {
+    final p = petOf(petId);
+    if (p == null) return;
+    p.features = features.trim();
+    p.chip = chip.trim();
+    _commit();
+    toast('迷子・災害カードを更新しました');
+  }
+
+  // ---------- 差別化：予防フォロー（病院側） ----------
+  /// 予定日を過ぎた／7日以内なのに予約がない予防
+  List<({Rec rec, Owner owner, int days})> followTargets() {
+    final out = <({Rec rec, Owner owner, int days})>[];
+    for (final r in s.recs) {
+      final p = petOf(r.pet);
+      final o = p == null ? null : s.owners[p.owner];
+      if (p == null || o == null || o.deleted) continue;
+      final d = diffDays(today, r.next);
+      if (d > 7) continue;
+      final booked = s.res.any((x) => x.pet == p.id && x.status == '予約' && x.date.compareTo(today) >= 0 && (x.detail == r.type || x.menu == '予防'));
+      if (!booked) out.add((rec: r, owner: o, days: d));
+    }
+    out.sort((a, b) => a.days.compareTo(b.days));
+    return out;
+  }
+
+  void evFollow() {
+    final ts = followTargets();
+    var n = 0;
+    for (final t in ts) {
+      final p = petOf(t.rec.pet)!;
+      n++;
+      _notify(t.owner.id,
+          title: t.days < 0 ? '予防の予定日を過ぎています' : '予防の予定日が近づいています',
+          body: '${p.name}ちゃんの${t.rec.type}（予定日 ${jd(t.rec.next)}）のご予約がまだのようです。アプリから空いている日時を選べます。',
+          kind: 'リマインド',
+          link: ResLink(clinic: t.rec.clinic, menu: '予防', pet: p.id, detail: t.rec.type));
+    }
+    _ext('病院が予防フォローを送信（対象 $n件）');
+    _commit();
+    toast(n == 0 ? 'フォローが必要な飼い主はいません' : '予防フォローを $n 件送りました');
   }
 
   // ---------- 受付・順番待ち ----------

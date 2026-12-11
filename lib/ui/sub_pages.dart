@@ -4,6 +4,7 @@ import '../core/dates.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'common.dart';
+import 'diff_pages.dart';
 import 'extra_pages.dart';
 import 'tabs.dart';
 
@@ -216,12 +217,7 @@ class PetDetailPage extends StatelessWidget {
             ),
         ]),
         WeightSection(petId: p.id),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.verified_outlined),
-          label: const Text('予防接種証明書を表示'),
-          onPressed: () => push(context, CertificatePage(petId: p.id)),
-        ),
-        const SizedBox(height: 12),
+        PetExtraButtons(petId: p.id),
         Section(title: '来院の履歴', children: [
           if (vis.isEmpty) const Text('アプリ導入後の来院がここに並びます', style: TextStyle(color: Colors.black54)),
           for (final v in vis) ListTile(contentPadding: EdgeInsets.zero, title: Text('${jd(v.date)} ${v.menu}'), subtitle: Text('${v.detail} ${clinics[v.clinic]}')),
@@ -390,6 +386,7 @@ class SettingsPage extends StatelessWidget {
           ),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('利用規約・プライバシーポリシー'), subtitle: Text('第${o.consentVer}版に同意済み')),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('診察券'), trailing: const Icon(Icons.chevron_right), onTap: () => push(context, const CardPage())),
+          const FamilyTile(),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('病院を追加（QR読み取り）'), trailing: const Icon(Icons.chevron_right), onTap: () => push(context, const QrPage())),
         ]),
         OutlinedButton(

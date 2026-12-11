@@ -102,5 +102,27 @@ void main() {
     expect(st.addWeight('p-komugi', st.today, '4.0'), isNull);
     expect(st.weightsOf('p-komugi').last.kg, 4.0);
   });
+
+  test('差別化：予防プランとまとめて予約', () async {
+    final st = await _store();
+    final before = st.s.res.length;
+    expect(st.planItems(), isNotEmpty);
+    final done = st.bulkBook(count: 3);
+    expect(done, isNotEmpty);
+    expect(st.s.res.length, before + done.length);
+  });
+
+  test('差別化：お薬・家族共有・予防フォロー', () async {
+    final st = await _store();
+    final m = st.myMeds.first;
+    final stock = m.stock;
+    st.giveMed(m);
+    expect(m.stock, stock - 1);
+    expect(st.addFamily('家族', 'fam@example.com'), isNull);
+    expect(st.addFamily('家族', 'fam@example.com'), isNotNull);
+    st.advance(10);
+    st.evFollow();
+    expect(st.crowd('c1', st.today, '10:00'), inInclusiveRange(0.0, 1.0));
+  });
 }
 

@@ -33,7 +33,7 @@ AppState seed(String sc) {
     'o-ichiro': Owner(id: 'o-ichiro', name: '見本 一郎', phone: '090-0000-0003', members: [mem('0026-4111', 250)]),
   };
   final pets = [
-    Pet(id: 'p-komugi', owner: 'o-demo', name: 'こむぎ', sp: '犬', breed: 'トイ・プードル', birth: '2021-04-02'),
+    Pet(id: 'p-komugi', owner: 'o-demo', name: 'こむぎ', sp: '犬', breed: 'トイ・プードル', birth: '2021-04-02', features: 'アプリコット色・赤い首輪・右耳に小さな白い毛', chip: '392000000123456'),
     Pet(id: 'p-mike', owner: 'o-demo', name: 'ミケ', sp: '猫', breed: '雑種', birth: '2019-08-15'),
     Pet(id: 'p-momo', owner: 'o-sakura', name: 'モモ', sp: '犬', breed: '柴', birth: '2020-06-10'),
     Pet(id: 'p-pochi', owner: 'o-hanako', name: 'ポチ', sp: '犬', breed: 'ミックス', birth: '2018-03-03'),
@@ -85,6 +85,7 @@ AppState seed(String sc) {
     checkins: [],
     weights: [],
     coupons: [],
+    meds: [],
   );
   var v = 0;
   void mk(String o, String pet, String date, String time, String menu, {String detail = '', String src = '電話'}) {
@@ -101,6 +102,14 @@ AppState seed(String sc) {
     s.notes.add(Note(id: 'n0', owner: 'o-demo', date: addDays(t, -40), title: clinics['c1']!, body: '会員登録ありがとうございます。予防の時期はアプリでお知らせします。', kind: 'お知らせ', read: true));
     s.session = 'o-demo';
     s.coupons.add(Coupon(id: 'cp0', owner: 'o-demo', title: '爪切り無料', desc: 'アプリ会員登録の特典です。受付でこの画面を見せてください。', until: addDays(t, 30)));
+  }
+  // おうちのお薬（毎月）
+  if (sc != 'A') {
+    s.meds.addAll([
+      Med(id: 'md1', pet: 'p-komugi', name: 'フィラリア予防薬（チュアブル）', every: 30, last: addDays(t, -28), stock: 2),
+      Med(id: 'md2', pet: 'p-mike', name: 'ノミ・ダニ予防薬（滴下）', every: 30, last: addDays(t, -12), stock: 5),
+    ]);
+    s.owners['o-demo']!.family.add(FamilyMember(name: '検証 花子（妻）', email: 'hanako.family@example.com', joined: true));
   }
   // 体重の記録（月1回）
   final wk = {'p-komugi': [3.6, 3.7, 3.7, 3.8, 3.9, 3.8], 'p-mike': [4.6, 4.5, 4.5, 4.4, 4.4, 4.3], 'p-momo': [9.2, 9.4, 9.3, 9.5, 9.6, 9.6]};
