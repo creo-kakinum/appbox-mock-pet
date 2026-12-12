@@ -765,7 +765,7 @@ class AppStore extends ChangeNotifier {
       if (r.menu == '予防' && kPrice.containsKey(r.detail)) (r.detail, kPrice[r.detail]!),
     ];
     final b = Bill(
-        id: _id('bl'), owner: r.owner, pet: r.pet, clinic: r.clinic, date: today, items: items,
+        id: _id('bl'), owner: r.owner, pet: r.pet ?? '', clinic: r.clinic, date: today, items: items,
         no: 'R-${today.replaceAll('-', '')}-${100 + Random().nextInt(900)}');
     s.bills.add(b);
     _notify(r.owner,
