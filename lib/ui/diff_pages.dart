@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../data/store.dart';
 import 'common.dart';
 import 'extra_pages.dart';
+import 'more_pages.dart';
 import 'tabs.dart';
 
 /// APP-21 年間予防プラン（差別化：1年分の予防を自動で並べ、まとめて予約）
@@ -483,5 +484,16 @@ class PetExtraButtons extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(child: OutlinedButton.icon(icon: const Icon(Icons.badge_outlined, size: 18), label: const Text('迷子・災害カード'), onPressed: () => push(context, PetCardPage(petId: petId)))),
         ]),
+      );
+}
+
+/// ペット詳細：トリミングカルテ
+class TrimButton extends StatelessWidget {
+  const TrimButton({super.key, required this.petId});
+  final String petId;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: OutlinedButton.icon(icon: const Icon(Icons.content_cut, size: 18), label: const Text('トリミングカルテ'), onPressed: () => push(context, TrimPage(petId: petId))),
       );
 }

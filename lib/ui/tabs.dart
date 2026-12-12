@@ -6,6 +6,7 @@ import '../data/store.dart';
 import 'ai_page.dart';
 import 'diff_pages.dart';
 import 'extra_pages.dart';
+import 'more_pages.dart';
 import 'common.dart';
 import 'sub_pages.dart';
 
@@ -113,6 +114,7 @@ class HomeTab extends StatelessWidget {
     final ups = st.upcoming().take(3).toList();
     final pets = st.myPets;
     return ListView(padding: const EdgeInsets.all(16), children: [
+      const HomeCards(),
       const HomeMenu(),
       if (nr != null)
         Section(border: kAcc, children: [
@@ -250,8 +252,26 @@ class ReserveTab extends StatelessWidget {
       else
         Wrap(spacing: 8, children: [
           for (final p in st.myPets)
-            ChoiceChip(label: Text(p.name), selected: p.id == d.pet, onSelected: (_) => st.updateDraft((x) => x.pet = p.id)),
+            ChoiceChip(label: Text(p.name), selected: p.id == d.pet, onSelected: (_) => st.updateDraft((x) => x
+            ..pet = p.id
+            ..extraPets.remove(p.id))),
         ]),
+      if (st.myPets.length > 1 && d.editId == null) ...[
+        const SizedBox(height: 6),
+        const Text('一緒に予約する子（多頭まとめ予約）', style: TextStyle(fontSize: 13, color: Colors.black54)),
+        Wrap(spacing: 8, children: [
+          for (final p in st.myPets.where((p) => p.id != d.pet))
+            FilterChip(
+              label: Text(p.name),
+              selected: d.extraPets.contains(p.id),
+              onSelected: (v) => st.updateDraft((x) => v ? x.extraPets.add(p.id) : x.extraPets.remove(p.id)),
+            ),
+        ]),
+      ],
+      if (d.menu == 'トリミング' && (st.petOf(d.pet)?.trimStyle.isNotEmpty ?? false)) ...[
+        const SizedBox(height: 8),
+        Notice(Text('カルテのスタイル：${st.petOf(d.pet)!.trimStyle}${st.petOf(d.pet)!.trimNote.isEmpty ? '' : '\n${st.petOf(d.pet)!.trimNote}'}'), color: kSoft),
+      ],
       if (d.menu == '予防' && types.isNotEmpty) ...[
         const SizedBox(height: 12),
         label('予防の種類'),

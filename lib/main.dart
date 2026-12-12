@@ -125,11 +125,6 @@ class AppFrame extends StatelessWidget {
                     child: Text('実在の個人情報は入力しないでください',
                         style: TextStyle(color: Colors.white, fontSize: 11), overflow: TextOverflow.ellipsis),
                   ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.rate_review_outlined, color: Colors.white),
-                    onPressed: () => openFeedback(context, st),
-                  ),
                   TextButton(
                     style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.black26, visualDensity: VisualDensity.compact),
                     onPressed: () => navKey.currentState?.push(MaterialPageRoute(builder: (_) => const ScenarioPanelPage())),

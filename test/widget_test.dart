@@ -124,5 +124,27 @@ void main() {
     st.evFollow();
     expect(st.crowd('c1', st.today, '10:00'), inInclusiveRange(0.0, 1.0));
   });
+
+  test('追加機能：体調日記・健診案内・多頭予約・アンケート・誕生日', () async {
+    final st = await _store();
+    st.saveDiary('p-komugi', 0, 1, 2, '少し残した');
+    expect(st.diarySummary('p-komugi'), contains('少し残した'));
+    expect(st.healthAdvice(st.petOf('p-mike')!)!.title, contains('シニア'));
+    st.normalizeDraft();
+    st.draft
+      ..menu = '診療'
+      ..time = '16:00'
+      ..extraPets = {'p-mike'};
+    final before = st.s.res.length;
+    expect(st.book(), isNull);
+    expect(st.s.res.length, before + 2);
+    st.evVisit();
+    expect(st.pendingSurvey, isNotNull);
+    st.answerSurvey(st.pendingSurvey!, 9, 'スタッフが親切', '');
+    expect(st.pendingSurvey, isNull);
+    final cp = st.myCoupons.length;
+    st.advance(6);
+    expect(st.myCoupons.length, greaterThan(cp));
+  });
 }
 

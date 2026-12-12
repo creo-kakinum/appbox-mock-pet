@@ -218,6 +218,7 @@ class PetDetailPage extends StatelessWidget {
         ]),
         WeightSection(petId: p.id),
         PetExtraButtons(petId: p.id),
+        TrimButton(petId: p.id),
         Section(title: '来院の履歴', children: [
           if (vis.isEmpty) const Text('アプリ導入後の来院がここに並びます', style: TextStyle(color: Colors.black54)),
           for (final v in vis) ListTile(contentPadding: EdgeInsets.zero, title: Text('${jd(v.date)} ${v.menu}'), subtitle: Text('${v.detail} ${clinics[v.clinic]}')),

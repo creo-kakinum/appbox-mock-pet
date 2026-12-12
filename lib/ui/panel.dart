@@ -109,25 +109,6 @@ class _ScenarioPanelPageState extends State<ScenarioPanelPage> {
                   for (final l in st.s.extlog.take(60)) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text(l, style: const TextStyle(fontSize: 12))),
                 ]),
         ),
-        h('集まった指摘（${st.s.fb.length}件）'),
-        for (final f in st.s.fb)
-          Card(
-            elevation: 0,
-            color: const Color(0xFFEEF3F4),
-            child: ListTile(
-              leading: f.shot != null ? Image.memory(f.shot!, width: 44, fit: BoxFit.cover) : null,
-              title: Text('${f.screen}｜${f.kind}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              subtitle: Text('${f.text}\n${f.at}・${f.device}', style: const TextStyle(fontSize: 12)),
-            ),
-          ),
-        if (st.s.fb.isNotEmpty)
-          OutlinedButton(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: st.feedbackCsv()));
-              showToast('指摘をCSVでコピーしました');
-            },
-            child: const Text('指摘をCSVでコピー'),
-          ),
         const SizedBox(height: 8),
         const Text('このモックは外部のサーバー・AI・カメラに接続せず、端末内の模擬データで動きます。', style: TextStyle(fontSize: 12, color: Colors.black54)),
         const SizedBox(height: 30),

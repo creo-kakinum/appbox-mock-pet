@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../data/store.dart';
 import 'common.dart';
 import 'diff_pages.dart';
+import 'more_pages.dart';
 import 'sub_pages.dart';
 import 'tabs.dart';
 
@@ -174,12 +175,14 @@ class _QuestionnairePageState extends State<QuestionnairePage> {
         ]),
         const SizedBox(height: 12),
         TextField(controller: note, maxLines: 4, maxLength: 300, decoration: const InputDecoration(labelText: '獣医師に伝えたいこと（任意）', border: OutlineInputBorder())),
+        if (st.diarySummary(r.pet).isNotEmpty)
+          Notice(Text('体調日記から自動で添付します（直近7日）\n${st.diarySummary(r.pet)}', style: const TextStyle(fontSize: 13)), color: kSoft),
         const Text('入力内容は受付と獣医師だけが見ます。急ぎの症状はお電話ください。', style: TextStyle(color: Colors.black54, fontSize: 13)),
         const SizedBox(height: 12),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           onPressed: () {
-            st.saveQuestionnaire(r.id, {'condition': condition, 'appetite': appetite, 'symptoms': symptoms.join('、'), 'note': note.text.trim()});
+            st.saveQuestionnaire(r.id, {'condition': condition, 'appetite': appetite, 'symptoms': symptoms.join('、'), 'note': note.text.trim(), 'diary': st.diarySummary(r.pet)});
             Navigator.pop(context);
           },
           child: const Text('送信する'),
@@ -229,7 +232,7 @@ class CouponPage extends StatelessWidget {
             opacity: c.used || c.until.compareTo(st.today) < 0 ? .5 : 1,
             child: Section(border: c.used ? null : kAcc, children: [
               Row(children: [
-                Pill(c.from == 'スタンプ' ? 'スタンプ特典' : '病院から', bg: kSoft),
+                Pill(c.from == 'スタンプ' ? 'スタンプ特典' : c.from == '誕生日' ? 'お誕生日' : '病院から', bg: kSoft),
                 const Spacer(),
                 Text('${jd(c.until)}まで', style: const TextStyle(color: Colors.black54, fontSize: 13)),
               ]),
@@ -544,6 +547,7 @@ class HomeMenu extends StatelessWidget {
           item(Icons.local_offer_outlined, 'クーポン', const CouponPage(), badge: coupons == 0 ? null : '$coupons'),
           item(Icons.event_note_outlined, '予約一覧', const MyResPage()),
           item(Icons.local_hospital_outlined, '病院の情報', const ClinicInfoPage()),
+          item(Icons.edit_calendar_outlined, '体調日記', const DiaryPage()),
           item(Icons.event_repeat, '予防プラン', const PlanPage()),
           item(Icons.medication_outlined, 'おうちのお薬', const MedsPage(), badge: meds == 0 ? null : '$meds'),
           item(Icons.query_stats, '混雑予報', const CrowdPage()),

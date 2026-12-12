@@ -41,6 +41,52 @@ class Membership {
       Membership(clinic: j['clinic'] as String, no: j['no'] as String, at: j['at'] as String);
 }
 
+/// 体調日記（0=悪い 1=ふつう 2=よい）
+class DiaryEntry {
+  DiaryEntry({required this.id, required this.pet, required this.date, required this.appetite, required this.energy, required this.stool, this.note = ''});
+  final String id;
+  final String pet;
+  final String date;
+  final int appetite;
+  final int energy;
+  final int stool;
+  final String note;
+  bool get concern => appetite == 0 || energy == 0 || stool == 0;
+  Json toJson() => {'id': id, 'pet': pet, 'date': date, 'appetite': appetite, 'energy': energy, 'stool': stool, 'note': note};
+  factory DiaryEntry.fromJson(Json j) => DiaryEntry(
+      id: j['id'] as String,
+      pet: j['pet'] as String,
+      date: j['date'] as String,
+      appetite: (j['appetite'] as num).toInt(),
+      energy: (j['energy'] as num).toInt(),
+      stool: (j['stool'] as num).toInt(),
+      note: (j['note'] as String?) ?? '');
+}
+
+/// 来院後アンケート（NPS：0〜10）
+class Survey {
+  Survey({required this.id, required this.owner, required this.res, required this.clinic, required this.date, this.score, this.tags = '', this.comment = ''});
+  final String id;
+  final String owner;
+  final String res;
+  final String clinic;
+  final String date;
+  int? score;
+  String tags;
+  String comment;
+  bool get answered => score != null;
+  Json toJson() => {'id': id, 'owner': owner, 'res': res, 'clinic': clinic, 'date': date, 'score': score, 'tags': tags, 'comment': comment};
+  factory Survey.fromJson(Json j) => Survey(
+      id: j['id'] as String,
+      owner: j['owner'] as String,
+      res: j['res'] as String,
+      clinic: j['clinic'] as String,
+      date: j['date'] as String,
+      score: (j['score'] as num?)?.toInt(),
+      tags: (j['tags'] as String?) ?? '',
+      comment: (j['comment'] as String?) ?? '');
+}
+
 /// 家族共有のメンバー
 class FamilyMember {
   FamilyMember({required this.name, required this.email, this.notify = true, this.joined = false});
@@ -132,7 +178,7 @@ class Owner {
 }
 
 class Pet {
-  Pet({required this.id, required this.owner, required this.name, required this.sp, required this.breed, required this.birth, this.features = '', this.chip = ''});
+  Pet({required this.id, required this.owner, required this.name, required this.sp, required this.breed, required this.birth, this.features = '', this.chip = '', this.trimStyle = '', this.trimNote = ''});
   final String id;
   final String owner;
   final String name;
@@ -143,7 +189,11 @@ class Pet {
   /// 迷子・災害カード用（毛色・特徴、マイクロチップ番号）
   String features;
   String chip;
-  Json toJson() => {'id': id, 'owner': owner, 'name': name, 'sp': sp, 'breed': breed, 'birth': birth, 'features': features, 'chip': chip};
+
+  /// トリミングカルテ（スタイル・好み）
+  String trimStyle;
+  String trimNote;
+  Json toJson() => {'id': id, 'owner': owner, 'name': name, 'sp': sp, 'breed': breed, 'birth': birth, 'features': features, 'chip': chip, 'trimStyle': trimStyle, 'trimNote': trimNote};
   factory Pet.fromJson(Json j) => Pet(
       id: j['id'] as String,
       owner: j['owner'] as String,
@@ -152,7 +202,9 @@ class Pet {
       breed: j['breed'] as String,
       birth: j['birth'] as String,
       features: (j['features'] as String?) ?? '',
-      chip: (j['chip'] as String?) ?? '');
+      chip: (j['chip'] as String?) ?? '',
+      trimStyle: (j['trimStyle'] as String?) ?? '',
+      trimNote: (j['trimNote'] as String?) ?? '');
 }
 
 /// 予防記録
@@ -400,6 +452,8 @@ class AppState {
     required this.weights,
     required this.coupons,
     required this.meds,
+    required this.diary,
+    required this.surveys,
   });
 
   String scenario;
@@ -429,9 +483,11 @@ class AppState {
   List<Weight> weights;
   List<Coupon> coupons;
   List<Med> meds;
+  List<DiaryEntry> diary;
+  List<Survey> surveys;
 
   Json toJson() => {
-        'v': 4,
+        'v': 5,
         'scenario': scenario,
         'today': today,
         'termsVer': termsVer,
@@ -455,10 +511,12 @@ class AppState {
         'weights': weights.map((e) => e.toJson()).toList(),
         'coupons': coupons.map((e) => e.toJson()).toList(),
         'meds': meds.map((e) => e.toJson()).toList(),
+        'diary': diary.map((e) => e.toJson()).toList(),
+        'surveys': surveys.map((e) => e.toJson()).toList(),
       };
 
   factory AppState.fromJson(Json j) {
-    if (((j['v'] as num?) ?? 0).toInt() != 4) throw const FormatException('old version');
+    if (((j['v'] as num?) ?? 0).toInt() != 5) throw const FormatException('old version');
     return AppState(
       scenario: j['scenario'] as String,
       today: j['today'] as String,
@@ -483,6 +541,8 @@ class AppState {
       weights: _list(j['weights'], Weight.fromJson),
       coupons: _list(j['coupons'], Coupon.fromJson),
       meds: _list(j['meds'], Med.fromJson),
+      diary: _list(j['diary'], DiaryEntry.fromJson),
+      surveys: _list(j['surveys'], Survey.fromJson),
     );
   }
 }
@@ -497,6 +557,9 @@ class ResDraft {
   String? time;
   String? editId;
   bool fromNotice = false;
+
+  /// 多頭まとめ予約：一緒に予約する子
+  Set<String> extraPets = {};
 }
 
 /// AI相談の確認カード（予約の提案）

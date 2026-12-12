@@ -350,7 +350,7 @@ class AppStore extends ChangeNotifier {
     if (d.time == null) return '時間を選んでください';
     if (isClosed(d.clinic!, d.date!)) return '休診日です';
     if (isFull(d.clinic!, d.date!, d.time!, d.menu, exceptId: d.editId)) return 'full';
-    final detail = d.menu == '予防' ? (d.detail ?? '') : '';
+    final detail = d.menu == '診療' ? '' : (d.detail ?? '');
     if (d.editId != null) {
       final r = s.res.firstWhere((x) => x.id == d.editId);
       final old = Reservation(id: r.id, owner: r.owner, pet: r.pet, date: r.date, time: r.time, menu: r.menu, clinic: r.clinic);
@@ -365,6 +365,22 @@ class AppStore extends ChangeNotifier {
       _notify(o.id, title: '予約を変更しました', body: '${clinics[r.clinic]} ${jd(r.date)} ${r.time} ${r.menu}', kind: '予約');
     } else {
       _addReservation(o.id, d.pet!, d.clinic!, d.menu, detail, d.date!, d.time!, d.fromNotice ? '通知から' : 'アプリ');
+      // 多頭まとめ予約：同じ時間が埋まっていれば次の時間へ
+      var ti = kTimes.indexOf(d.time!);
+      for (final pid in d.extraPets.where((x) => x != d.pet)) {
+        while (ti < kTimes.length && isFull(d.clinic!, d.date!, kTimes[ti], d.menu)) {
+          ti++;
+        }
+        if (ti >= kTimes.length) {
+          toast('${petOf(pid)?.name}ちゃんは同じ日に空きがなく、予約できませんでした');
+          break;
+        }
+        final p = petOf(pid);
+        var dt = detail;
+        if (d.menu == '予防' && p != null && !(s.cyc[p.sp]?.containsKey(detail) ?? false)) dt = typesFor(pid).isEmpty ? '' : typesFor(pid).first;
+        if (d.menu == 'トリミング') dt = p?.trimStyle ?? '';
+        _addReservation(o.id, pid, d.clinic!, d.menu, dt, d.date!, kTimes[ti], '多頭まとめ予約');
+      }
     }
     draft = ResDraft();
     _commit();
@@ -532,6 +548,15 @@ class AppStore extends ChangeNotifier {
         if (t.compareTo(today) > 0 && s.sent['${r.id}_${r.next}_$dd'] != true && (best == null || t.compareTo(best) < 0)) best = t;
       }
     }
+    for (final p in myPets) {
+      for (var k = 1; k <= 366; k++) {
+        final d = addDays(today, k);
+        if (d.substring(5) == p.birth.substring(5)) {
+          if (best == null || d.compareTo(best) < 0) best = d;
+          break;
+        }
+      }
+    }
     return best == null ? null : (d: best, n: diffDays(today, best));
   }
 
@@ -578,6 +603,20 @@ class AppStore extends ChangeNotifier {
         s.sent[k] = true;
         final p = petOf(m.pet);
         if (p != null) _notify(p.owner, title: 'お薬の日です', body: '今日は${p.name}ちゃんの「${m.name}」を飲ませる日です。飲ませたらアプリで記録してください。', kind: 'リマインド');
+      }
+    }
+    for (final p in s.pets) {
+      final o = s.owners[p.owner];
+      if (o == null || !o.app || o.deleted) continue;
+      for (var k = 1; k <= diffDays(from, to); k++) {
+        final d = addDays(from, k);
+        if (d.substring(5) != p.birth.substring(5)) continue;
+        final key = 'bd_${p.id}_$d';
+        if (s.sent[key] == true) continue;
+        s.sent[key] = true;
+        final age = int.parse(d.substring(0, 4)) - int.parse(p.birth.substring(0, 4));
+        s.coupons.add(Coupon(id: _id('cp'), owner: o.id, title: 'お誕生日おめでとう！おやつプレゼント', desc: '${p.name}ちゃんの$age歳のお誕生日のお祝いです。ご来院時に受付でお見せください。', until: addDays(d, 30), from: '誕生日'));
+        _notify(o.id, title: '${p.name}ちゃん、$age歳のお誕生日おめでとう！', body: 'さくら動物病院からお祝いのクーポンをお届けしました。これからも元気に過ごせますように。', kind: 'お知らせ');
       }
     }
     s.today = to;
@@ -676,6 +715,10 @@ class AppStore extends ChangeNotifier {
       if (c.owner == r.owner && c.date == today) c.status = '完了';
     }
     _addStamp(r.owner);
+    if (s.owners[r.owner]?.app ?? false) {
+      s.surveys.add(Survey(id: _id('sv'), owner: r.owner, res: r.id, clinic: r.clinic, date: today));
+      _notify(r.owner, title: '本日のご来院はいかがでしたか？', body: '1分で終わるアンケートにご協力ください。今後の改善に役立てます。', kind: 'お知らせ');
+    }
     final p = petOf(r.pet);
     if (r.menu == '予防' && p != null && r.detail.isNotEmpty && (s.cyc[p.sp]?.containsKey(r.detail) ?? false)) {
       final cyc = s.cyc[p.sp]![r.detail]!;
@@ -767,6 +810,105 @@ class AppStore extends ChangeNotifier {
     }
     _commit();
     toast('シナリオ$scの初期データに戻しました');
+  }
+
+  // ---------- 体調日記 ----------
+  List<DiaryEntry> diaryOf(String pet) => s.diary.where((d) => d.pet == pet).toList()..sort((a, b) => a.date.compareTo(b.date));
+  DiaryEntry? diaryOn(String pet, String date) {
+    for (final d in s.diary) {
+      if (d.pet == pet && d.date == date) return d;
+    }
+    return null;
+  }
+
+  void saveDiary(String pet, int appetite, int energy, int stool, String note) {
+    s.diary.removeWhere((d) => d.pet == pet && d.date == today);
+    s.diary.add(DiaryEntry(id: _id('dy'), pet: pet, date: today, appetite: appetite, energy: energy, stool: stool, note: note.trim()));
+    _commit();
+    toast('今日の体調を記録しました');
+  }
+
+  /// 直近7日で気になる記録（問診票に添付する文）
+  String diarySummary(String? pet) {
+    if (pet == null) return '';
+    const lv = ['悪い', 'ふつう', 'よい'];
+    final from = addDays(today, -7);
+    final ds = diaryOf(pet).where((d) => d.date.compareTo(from) >= 0 && (d.concern || d.note.isNotEmpty || d.stool == 1 || d.appetite == 1 || d.energy == 1)).toList();
+    return ds.map((d) => '${jd(d.date)} 食欲${lv[d.appetite]}・元気${lv[d.energy]}・うんち${lv[d.stool]}${d.note.isEmpty ? '' : '（${d.note}）'}').join('\n');
+  }
+
+  // ---------- 年齢別の健診案内 ----------
+  double ageYears(Pet p) => diffDays(p.birth, today) / 365.25;
+
+  /// 健診のおすすめ（null=当面なし）
+  ({String title, String body})? healthAdvice(Pet p) {
+    final age = ageYears(p);
+    final senior = age >= 7;
+    Rec? last;
+    for (final r in s.recs) {
+      if (r.pet == p.id && r.type == '健康診断') last = r;
+    }
+    final interval = senior ? 180 : 365;
+    final due = last == null || diffDays(last.date, today) >= interval - 30;
+    if (!due) return null;
+    return senior
+        ? (title: '${p.name}ちゃんはシニア期（${age.floor()}歳）です', body: '7歳を過ぎたら半年に1回の健康診断がおすすめです。血液検査で、見た目ではわからない変化を早めに確認できます。')
+        : (title: '${p.name}ちゃんの年1回の健康診断', body: '${age.floor()}歳の今のうちに、年1回の健康診断で元気なときの数値を残しておくと安心です。');
+  }
+
+  void startHealthCheck(Pet p) {
+    draft = ResDraft()
+      ..menu = '予防'
+      ..pet = p.id
+      ..detail = '健康診断';
+    tab = 2;
+    notifyListeners();
+  }
+
+  // ---------- トリミングカルテ ----------
+  List<Reservation> trimHistory(String pet) =>
+      s.res.where((r) => r.pet == pet && r.menu == 'トリミング' && r.status == '来院').toList()..sort((a, b) => b.date.compareTo(a.date));
+
+  void saveTrim(String pet, String style, String note) {
+    final p = petOf(pet);
+    if (p == null) return;
+    p.trimStyle = style.trim();
+    p.trimNote = note.trim();
+    _commit();
+    toast('トリミングカルテを保存しました');
+  }
+
+  void rebookTrim(String pet) {
+    final p = petOf(pet);
+    draft = ResDraft()
+      ..menu = 'トリミング'
+      ..pet = pet
+      ..detail = p?.trimStyle;
+    tab = 2;
+    notifyListeners();
+  }
+
+  // ---------- 来院後アンケート ----------
+  Survey? get pendingSurvey {
+    for (final x in s.surveys.reversed) {
+      if (x.owner == s.session && !x.answered) return x;
+    }
+    return null;
+  }
+
+  void answerSurvey(Survey x, int score, String tags, String comment) {
+    x
+      ..score = score
+      ..tags = tags
+      ..comment = comment.trim();
+    _ext('${ownerName(x.owner)} 様がアンケートに回答（$score点）');
+    _commit();
+    toast('ご回答ありがとうございました');
+  }
+
+  void skipSurvey(Survey x) {
+    s.surveys.remove(x);
+    _commit();
   }
 
   // ---------- 差別化：年間予防プランとまとめて予約 ----------

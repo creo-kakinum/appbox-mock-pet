@@ -8,8 +8,8 @@ import 'models.dart';
 AppState seed(String sc) {
   final t = realToday();
   final cyc = <String, Map<String, int>>{
-    '犬': {'狂犬病ワクチン': 365, '混合ワクチン': 365, 'フィラリア予防': 30, 'ノミ・ダニ予防': 30},
-    '猫': {'3種混合ワクチン': 365, 'ノミ・ダニ予防': 30},
+    '犬': {'狂犬病ワクチン': 365, '混合ワクチン': 365, 'フィラリア予防': 30, 'ノミ・ダニ予防': 30, '健康診断': 365},
+    '猫': {'3種混合ワクチン': 365, 'ノミ・ダニ予防': 30, '健康診断': 365},
   };
   Membership mem(String no, int daysAgo) => Membership(clinic: 'c1', no: no, at: addDays(t, -daysAgo));
 
@@ -33,8 +33,8 @@ AppState seed(String sc) {
     'o-ichiro': Owner(id: 'o-ichiro', name: '見本 一郎', phone: '090-0000-0003', members: [mem('0026-4111', 250)]),
   };
   final pets = [
-    Pet(id: 'p-komugi', owner: 'o-demo', name: 'こむぎ', sp: '犬', breed: 'トイ・プードル', birth: '2021-04-02', features: 'アプリコット色・赤い首輪・右耳に小さな白い毛', chip: '392000000123456'),
-    Pet(id: 'p-mike', owner: 'o-demo', name: 'ミケ', sp: '猫', breed: '雑種', birth: '2019-08-15'),
+    Pet(id: 'p-komugi', owner: 'o-demo', name: 'こむぎ', sp: '犬', breed: 'トイ・プードル', birth: '2021-04-02', features: 'アプリコット色・赤い首輪・右耳に小さな白い毛', chip: '392000000123456', trimStyle: 'テディベアカット（顔まわり丸め）', trimNote: '足先は短め。耳の中は苦手なのでやさしく'),
+    Pet(id: 'p-mike', owner: 'o-demo', name: 'ミケ', sp: '猫', breed: '雑種', birth: '2018-${addDays(t, 5).substring(5)}'),
     Pet(id: 'p-momo', owner: 'o-sakura', name: 'モモ', sp: '犬', breed: '柴', birth: '2020-06-10'),
     Pet(id: 'p-pochi', owner: 'o-hanako', name: 'ポチ', sp: '犬', breed: 'ミックス', birth: '2018-03-03'),
     Pet(id: 'p-leo', owner: 'o-ichiro', name: 'レオ', sp: '猫', breed: 'アメショー', birth: '2022-01-20'),
@@ -86,6 +86,8 @@ AppState seed(String sc) {
     weights: [],
     coupons: [],
     meds: [],
+    diary: [],
+    surveys: [],
   );
   var v = 0;
   void mk(String o, String pet, String date, String time, String menu, {String detail = '', String src = '電話'}) {
@@ -110,6 +112,15 @@ AppState seed(String sc) {
       Med(id: 'md2', pet: 'p-mike', name: 'ノミ・ダニ予防薬（滴下）', every: 30, last: addDays(t, -12), stock: 5),
     ]);
     s.owners['o-demo']!.family.add(FamilyMember(name: '検証 花子（妻）', email: 'hanako.family@example.com', joined: true));
+  }
+  // 体調日記（直近10日）
+  if (sc != 'A') {
+    for (var i = 10; i >= 1; i--) {
+      final bad = i == 3;
+      s.diary.add(DiaryEntry(id: 'dy$i', pet: 'p-komugi', date: addDays(t, -i), appetite: bad ? 0 : 2, energy: bad ? 1 : 2, stool: i == 4 ? 1 : 2, note: bad ? '朝ごはんを半分残した' : ''));
+    }
+    // 前回のトリミング（来院済み）
+    s.res.add(Reservation(id: 'v-trim', owner: 'o-demo', pet: 'p-komugi', date: addDays(t, -45), time: '10:00', menu: 'トリミング', detail: 'テディベアカット（顔まわり丸め）', clinic: 'c1', status: '来院'));
   }
   // 体重の記録（月1回）
   final wk = {'p-komugi': [3.6, 3.7, 3.7, 3.8, 3.9, 3.8], 'p-mike': [4.6, 4.5, 4.5, 4.4, 4.4, 4.3], 'p-momo': [9.2, 9.4, 9.3, 9.5, 9.6, 9.6]};
