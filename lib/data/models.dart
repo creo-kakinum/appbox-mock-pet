@@ -87,6 +87,100 @@ class Survey {
       comment: (j['comment'] as String?) ?? '');
 }
 
+/// 料金の目安（モックの金額・税込）。利用者の声「料金が分かりにくい」への対応
+const kPrice = <String, int>{
+  '診察料（再診）': 1100,
+  '初診料': 1650,
+  '狂犬病ワクチン': 3300,
+  '混合ワクチン': 7700,
+  '3種混合ワクチン': 5500,
+  'フィラリア予防': 1650,
+  'ノミ・ダニ予防': 1980,
+  '健康診断': 11000,
+  'トリミング': 6600,
+};
+const kPriceNote = <String, String>{
+  'フィラリア予防': '1か月分・体重で変わります',
+  'ノミ・ダニ予防': '1か月分・体重で変わります',
+  '健康診断': '血液検査・尿検査を含む基本コース',
+  'トリミング': '小型犬シャンプー＆カット・犬種で変わります',
+  '狂犬病ワクチン': '別途 注射済票 ¥550',
+  '診察料（再診）': '検査・お薬は別途',
+};
+int priceOf(String menu, String? detail) =>
+    menu == '予防' ? (kPrice[detail] ?? 0) : menu == 'トリミング' ? kPrice['トリミング']! : kPrice['診察料（再診）']!;
+String yen(int n) {
+  final s = n.toString();
+  final b = StringBuffer('¥');
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) b.write(',');
+    b.write(s[i]);
+  }
+  return b.toString();
+}
+
+const kPlaces = ['待合室', '車・院外', '猫用の静かなエリア'];
+
+/// お会計（来院後に病院から届く明細。アプリで支払うと会計待ちなし）
+class Bill {
+  Bill({required this.id, required this.owner, required this.pet, required this.clinic, required this.date, required this.items, required this.no,
+      this.status = '未払い', this.paidBy = '', this.paidAt = ''});
+  final String id;
+  final String owner;
+  final String pet;
+  final String clinic;
+  final String date;
+  final List<(String, int)> items;
+  final String no;
+  String status; // 未払い / 支払済 / 窓口
+  String paidBy;
+  String paidAt;
+  int get total => items.fold(0, (a, x) => a + x.$2);
+  Json toJson() => {
+        'id': id, 'owner': owner, 'pet': pet, 'clinic': clinic, 'date': date, 'no': no, 'status': status, 'paidBy': paidBy, 'paidAt': paidAt,
+        'items': [for (final x in items) [x.$1, x.$2]],
+      };
+  factory Bill.fromJson(Json j) => Bill(
+      id: j['id'] as String,
+      owner: j['owner'] as String,
+      pet: j['pet'] as String,
+      clinic: j['clinic'] as String,
+      date: j['date'] as String,
+      no: j['no'] as String,
+      status: j['status'] as String,
+      paidBy: (j['paidBy'] as String?) ?? '',
+      paidAt: (j['paidAt'] as String?) ?? '',
+      items: [for (final x in j['items'] as List) ((x as List)[0] as String, (x[1] as num).toInt())]);
+}
+
+/// 病院とのメッセージ
+class Msg {
+  Msg({required this.id, required this.owner, required this.clinic, required this.from, required this.text, required this.at,
+      this.photo, this.read = false, this.answered = false, this.by = ''});
+  final String id;
+  final String owner;
+  final String clinic;
+  final String from; // owner / clinic
+  final String text;
+  final String at; // yyyy-mm-dd hh:mm
+  final String? photo; // 写真（模擬）に写っているペットのID
+  bool read;
+  bool answered;
+  final String by;
+  Json toJson() => {'id': id, 'owner': owner, 'clinic': clinic, 'from': from, 'text': text, 'at': at, 'photo': photo, 'read': read, 'answered': answered, 'by': by};
+  factory Msg.fromJson(Json j) => Msg(
+      id: j['id'] as String,
+      owner: j['owner'] as String,
+      clinic: j['clinic'] as String,
+      from: j['from'] as String,
+      text: j['text'] as String,
+      at: j['at'] as String,
+      photo: j['photo'] as String?,
+      read: (j['read'] as bool?) ?? false,
+      answered: (j['answered'] as bool?) ?? false,
+      by: (j['by'] as String?) ?? '');
+}
+
 /// 家族共有のメンバー
 class FamilyMember {
   FamilyMember({required this.name, required this.email, this.notify = true, this.joined = false});
@@ -312,7 +406,7 @@ class ResLink {
 }
 
 class Note {
-  Note({required this.id, required this.owner, required this.date, required this.title, required this.body, required this.kind, this.read = false, this.link});
+  Note({required this.id, required this.owner, required this.date, required this.title, required this.body, required this.kind, this.read = false, this.link, this.go});
   final String id;
   final String owner;
   final String date;
@@ -321,7 +415,10 @@ class Note {
   final String kind; // リマインド / お知らせ / 予約 / キャンセル待ち
   bool read;
   final ResLink? link;
-  Json toJson() => {'id': id, 'owner': owner, 'date': date, 'title': title, 'body': body, 'kind': kind, 'read': read, 'link': link?.toJson()};
+
+  /// 開く画面（checkin / bills / msg）。予約画面以外へ案内する通知で使う
+  final String? go;
+  Json toJson() => {'id': id, 'owner': owner, 'date': date, 'title': title, 'body': body, 'kind': kind, 'read': read, 'link': link?.toJson(), 'go': go};
   factory Note.fromJson(Json j) => Note(
       id: j['id'] as String,
       owner: j['owner'] as String,
@@ -330,7 +427,8 @@ class Note {
       body: j['body'] as String,
       kind: j['kind'] as String,
       read: (j['read'] as bool?) ?? false,
-      link: j['link'] == null ? null : ResLink.fromJson(Map<String, dynamic>.from(j['link'] as Map)));
+      link: j['link'] == null ? null : ResLink.fromJson(Map<String, dynamic>.from(j['link'] as Map)),
+      go: j['go'] as String?);
 }
 
 /// 通知テンプレート（REQ-VET-017：獣医師が承認したものだけを配信に使う）
@@ -372,7 +470,7 @@ class FeedbackItem {
 
 /// 来院の受付（順番待ち）
 class Checkin {
-  Checkin({required this.id, required this.owner, required this.pet, required this.clinic, required this.date, required this.no, required this.menu, this.status = '待ち'});
+  Checkin({required this.id, required this.owner, required this.pet, required this.clinic, required this.date, required this.no, required this.menu, this.status = '待ち', this.place = '待合室'});
   final String id;
   final String owner;
   final String? pet;
@@ -381,7 +479,10 @@ class Checkin {
   final int no;
   final String menu;
   String status; // 待ち / 診察中 / 完了
-  Json toJson() => {'id': id, 'owner': owner, 'pet': pet, 'clinic': clinic, 'date': date, 'no': no, 'menu': menu, 'status': status};
+
+  /// 待つ場所（待合室 / 車・院外 / 猫用の静かなエリア）
+  final String place;
+  Json toJson() => {'id': id, 'owner': owner, 'pet': pet, 'clinic': clinic, 'date': date, 'no': no, 'menu': menu, 'status': status, 'place': place};
   factory Checkin.fromJson(Json j) => Checkin(
       id: j['id'] as String,
       owner: j['owner'] as String,
@@ -390,7 +491,8 @@ class Checkin {
       date: j['date'] as String,
       no: (j['no'] as num).toInt(),
       menu: j['menu'] as String,
-      status: j['status'] as String);
+      status: j['status'] as String,
+      place: (j['place'] as String?) ?? '待合室');
 }
 
 /// 体重の記録
@@ -454,7 +556,13 @@ class AppState {
     required this.meds,
     required this.diary,
     required this.surveys,
-  });
+    Map<String, int>? delay,
+    List<Bill>? bills,
+    List<Msg>? msgs,
+    this.fontScale = 1.0,
+  })  : delay = delay ?? {'c1': 0, 'c2': 0, 'c3': 0},
+        bills = bills ?? [],
+        msgs = msgs ?? [];
 
   String scenario;
   String today;
@@ -486,8 +594,16 @@ class AppState {
   List<DiaryEntry> diary;
   List<Survey> surveys;
 
+  /// 病院ごとの本日の診察の遅れ（分）
+  Map<String, int> delay;
+  List<Bill> bills;
+  List<Msg> msgs;
+
+  /// 文字の大きさ（この端末の表示だけ）
+  double fontScale;
+
   Json toJson() => {
-        'v': 5,
+        'v': 6,
         'scenario': scenario,
         'today': today,
         'termsVer': termsVer,
@@ -513,10 +629,14 @@ class AppState {
         'meds': meds.map((e) => e.toJson()).toList(),
         'diary': diary.map((e) => e.toJson()).toList(),
         'surveys': surveys.map((e) => e.toJson()).toList(),
+        'delay': delay,
+        'bills': bills.map((e) => e.toJson()).toList(),
+        'msgs': msgs.map((e) => e.toJson()).toList(),
+        'fontScale': fontScale,
       };
 
   factory AppState.fromJson(Json j) {
-    if (((j['v'] as num?) ?? 0).toInt() != 5) throw const FormatException('old version');
+    if (((j['v'] as num?) ?? 0).toInt() != 6) throw const FormatException('old version');
     return AppState(
       scenario: j['scenario'] as String,
       today: j['today'] as String,
@@ -543,6 +663,10 @@ class AppState {
       meds: _list(j['meds'], Med.fromJson),
       diary: _list(j['diary'], DiaryEntry.fromJson),
       surveys: _list(j['surveys'], Survey.fromJson),
+      delay: (j['delay'] as Map).map((k, v) => MapEntry(k as String, (v as num).toInt())),
+      bills: _list(j['bills'], Bill.fromJson),
+      msgs: _list(j['msgs'], Msg.fromJson),
+      fontScale: ((j['fontScale'] as num?) ?? 1).toDouble(),
     );
   }
 }

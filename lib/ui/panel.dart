@@ -67,6 +67,8 @@ class _ScenarioPanelPageState extends State<ScenarioPanelPage> {
         }),
         h('病院側の出来事'),
         btn('受付が次の方を呼び出す（順番待ちが進む）', st.evCallNext),
+        btn(st.delayOf('c1') > 0 ? '診察の遅れが解消する' : '診察が約30分遅れる（本日の予約・受付の方に通知）', st.evDelay),
+        btn('病院がメッセージに返信する', st.evReply),
         btn('受付が今日の予約を「来院」で登録（次回予定日を計算・スタンプ付与）', st.evVisit),
         btn('病院がクーポンを配信（ノミ・ダニ予防薬 10%オフ）', st.evCoupon),
         btn('病院が予防フォローを送信（予定日を過ぎた・近いのに未予約の飼い主へ）', st.evFollow),

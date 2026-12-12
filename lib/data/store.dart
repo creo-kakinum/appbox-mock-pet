@@ -124,14 +124,14 @@ class AppStore extends ChangeNotifier {
   void _ext(String m) => s.extlog.insert(0, '$today $m');
 
   // ---------- 通知（REQ-002 / 007 / 010） ----------
-  void _notify(String ownerId, {required String title, required String body, required String kind, ResLink? link}) {
+  void _notify(String ownerId, {required String title, required String body, required String kind, ResLink? link, String? go}) {
     final o = s.owners[ownerId];
     if (o == null || o.deleted) return;
     if (!o.app) {
       _ext('${o.name} 様はアプリ未登録のため、電話（${o.phone.isEmpty ? '番号未登録' : o.phone}）での連絡リストに追加：$title');
       return;
     }
-    final n = Note(id: _id('n'), owner: ownerId, date: today, title: title, body: body, kind: kind, link: link);
+    final n = Note(id: _id('n'), owner: ownerId, date: today, title: title, body: body, kind: kind, link: link, go: go);
     s.notes.add(n);
     if (ownerId == s.session && o.notif == 'granted') {
       push = n;
@@ -470,7 +470,9 @@ class AppStore extends ChangeNotifier {
     n.read = true;
     if (push?.id == n.id) push = null;
     final l = n.link;
-    if (l != null) {
+    if (n.go != null) {
+      // 画面の遷移は UI 側（通知をタップした場所）で行う
+    } else if (l != null) {
       draft = ResDraft()
         ..clinic = l.clinic
         ..menu = l.menu
@@ -715,6 +717,136 @@ class AppStore extends ChangeNotifier {
   }
 
   /// 受付が来院を登録（REQ-015）：予防の実施を記録し、周期から次回予定日を計算
+// ---------- 利用者の声から：遅れのお知らせ／アプリ会計／病院とのメッセージ／文字の大きさ ----------
+  int delayOf(String clinic) => s.delay[clinic] ?? 0;
+
+  /// 病院が診察の遅れを更新し、本日予約・受付している飼い主に通知する
+  int setDelay(String clinic, int min) {
+    final before = delayOf(clinic);
+    s.delay[clinic] = min;
+    final tgt = <String>{
+      ...s.res.where((r) => r.clinic == clinic && r.date == today && r.status == '予約').map((r) => r.owner),
+      ...s.checkins.where((x) => x.clinic == clinic && x.date == today && x.status == '待ち').map((x) => x.owner),
+    };
+    for (final ow in tgt) {
+      final r = s.res.where((x) => x.owner == ow && x.clinic == clinic && x.date == today && x.status == '予約').firstOrNull;
+      _notify(ow,
+          title: min > 0 ? '本日の診察が約$min分遅れています' : '診察の遅れが解消しました',
+          body: min > 0
+              ? '${clinics[clinic]}：${r == null ? '' : 'ご予約 ${r.time} の方は ${addMin(r.time, min)} ごろのご案内になる見込みです。'}ご来院の時間の目安にしてください。'
+              : '${clinics[clinic]}：ほぼ予定どおりにご案内しています。',
+          kind: 'お知らせ',
+          go: 'checkin');
+    }
+    _ext('${clinics[clinic]}：診察の遅れを $before分 → $min分 に更新し、${tgt.length}人に通知');
+    _commit();
+    return tgt.length;
+  }
+
+  /// 自分に関係する本日の遅れ（分）。予約・受付がなければ 0
+  int myDelay() {
+    final o = me;
+    if (o == null) return 0;
+    final r = s.res.where((x) => x.owner == o.id && x.date == today && x.status == '予約').firstOrNull;
+    final c = r?.clinic ?? myCheckin?.clinic;
+    return c == null ? 0 : delayOf(c);
+  }
+
+  Reservation? get myTodayRes => s.res.where((x) => x.owner == s.session && x.date == today && x.status == '予約').firstOrNull;
+
+  void evDelay() {
+    final n = setDelay('c1', delayOf('c1') >= 30 ? 0 : 30);
+    toast(delayOf('c1') > 0 ? '診察が約30分遅れ、$n人に通知しました' : '遅れが解消し、$n人に通知しました');
+  }
+
+  void _makeBill(Reservation r) {
+    final items = <(String, int)>[
+      r.menu == 'トリミング' ? ('トリミング', kPrice['トリミング']!) : ('診察料（再診）', kPrice['診察料（再診）']!),
+      if (r.menu == '予防' && kPrice.containsKey(r.detail)) (r.detail, kPrice[r.detail]!),
+    ];
+    final b = Bill(
+        id: _id('bl'), owner: r.owner, pet: r.pet, clinic: r.clinic, date: today, items: items,
+        no: 'R-${today.replaceAll('-', '')}-${100 + Random().nextInt(900)}');
+    s.bills.add(b);
+    _notify(r.owner,
+        title: 'お会計のご案内 ${yen(b.total)}', body: 'アプリでお支払いいただくと、会計を待たずにお帰りいただけます。明細はアプリで確認できます。', kind: 'お知らせ', go: 'bills');
+  }
+
+  List<Bill> get myBills => s.bills.where((b) => b.owner == s.session).toList()..sort((a, b) => b.date.compareTo(a.date));
+  Bill? get unpaidBill => myBills.where((b) => b.status == '未払い').firstOrNull;
+
+  void payBill(Bill b) {
+    if (b.status != '未払い') return;
+    b
+      ..status = '支払済'
+      ..paidBy = 'アプリ'
+      ..paidAt = '$today ${nowHm()}';
+    _ext('${clinics[b.clinic]}：${s.owners[b.owner]?.name} 様がアプリで会計 ${yen(b.total)}（モック決済）');
+    toast('${yen(b.total)} を支払いました（モック）。会計を待たずにお帰りいただけます');
+    _commit();
+  }
+
+  void payDesk(Bill b) {
+    b.status = '窓口';
+    _ext('${clinics[b.clinic]}：${s.owners[b.owner]?.name} 様は窓口で会計');
+    toast('窓口でのお支払いにしました');
+    _commit();
+  }
+
+  List<Msg> get myMsgs => s.msgs.where((m) => m.owner == s.session).toList()..sort((a, b) => a.at.compareTo(b.at));
+  int get unreadMsgs => myMsgs.where((m) => m.from == 'clinic' && !m.read).length;
+
+  void readMsgs() {
+    var ch = false;
+    for (final m in myMsgs) {
+      if (m.from == 'clinic' && !m.read) {
+        m.read = true;
+        ch = true;
+      }
+    }
+    if (ch) _commit();
+  }
+
+  String? sendMsg(String text, {String? photo}) {
+    final o = me;
+    final cl = o?.members.firstOrNull?.clinic;
+    if (o == null || cl == null) return '病院の会員登録をすると送れます';
+    if (text.trim().isEmpty && photo == null) return 'メッセージを入力してください';
+    s.msgs.add(Msg(id: _id('m'), owner: o.id, clinic: cl, from: 'owner', text: text.trim(), at: '$today ${nowHm()}', photo: photo, read: true));
+    _ext('${clinics[cl]}：${o.name} 様からメッセージ');
+    toast('病院に送信しました。診療時間内に返信があります');
+    _commit();
+    return null;
+  }
+
+  static const replyTpl = [
+    'ご連絡ありがとうございます。いただいた内容を獣医師に確認しました。様子が変わらなければ、次回のご予約時に診察しますのでご安心ください。',
+    '写真を拝見しました。急ぎの状態ではなさそうです。気になる場合はアプリから診療のご予約をお取りください。',
+  ];
+
+  /// 病院がメッセージに返信する（パネル）
+  void evReply() {
+    final pend = s.msgs.where((m) => m.from == 'owner' && !m.answered).toList();
+    if (pend.isEmpty) {
+      toast('未返信のメッセージはありません（アプリから送ってください）');
+      return;
+    }
+    final m = pend.last;
+    final text = m.photo != null ? replyTpl[1] : replyTpl[0];
+    for (final x in pend.where((x) => x.owner == m.owner)) {
+      x.answered = true;
+    }
+    s.msgs.add(Msg(id: _id('m'), owner: m.owner, clinic: m.clinic, from: 'clinic', text: text, at: '$today ${nowHm()}', by: '受付 森'));
+    _notify(m.owner, title: '${clinics[m.clinic]}からメッセージ', body: text.length > 60 ? '${text.substring(0, 60)}…' : text, kind: 'お知らせ', go: 'msg');
+    toast('病院から返信しました');
+    _commit();
+  }
+
+  void setFontScale(double v) {
+    s.fontScale = v;
+    _commit();
+  }
+
   void evVisit() {
     Reservation? r;
     for (final x in s.res) {
@@ -729,6 +861,7 @@ class AppStore extends ChangeNotifier {
       if (c.owner == r.owner && c.date == today) c.status = '完了';
     }
     _addStamp(r.owner);
+    _makeBill(r);
     if (s.owners[r.owner]?.app ?? false) {
       s.surveys.add(Survey(id: _id('sv'), owner: r.owner, res: r.id, clinic: r.clinic, date: today));
       _notify(r.owner, title: '本日のご来院はいかがでしたか？', body: '1分で終わるアンケートにご協力ください。今後の改善に役立てます。', kind: 'お知らせ');
@@ -807,8 +940,10 @@ class AppStore extends ChangeNotifier {
 
   void reset(String sc) {
     final fb = s.fb;
+    final fs = s.fontScale;
     s = seed(sc);
     s.fb = fb;
+    s.fontScale = fs;
     push = null;
     draft = ResDraft();
     chat.clear();
@@ -1125,14 +1260,17 @@ class AppStore extends ChangeNotifier {
   int waitMinutes(Checkin c) => (aheadOf(c) + (inExam(c.clinic) ? 1 : 0)) * 12;
 
   /// 受付する（予約があればその内容、なければ当日受付）
-  String? checkIn({required String clinic, required String? pet, required String menu}) {
+  String? checkIn({required String clinic, required String? pet, required String menu, String place = '待合室'}) {
     final o = me;
     if (o == null) return 'ログインしてください';
     if (myCheckin != null) return '本日は受付済みです';
     if (isClosed(clinic, today)) return '本日は休診日です';
     final nos = s.checkins.where((x) => x.clinic == clinic && x.date == today).map((x) => x.no);
     final no = (nos.isEmpty ? 0 : nos.reduce(max)) + 1;
-    final c = Checkin(id: _id('ck'), owner: o.id, pet: pet, clinic: clinic, date: today, no: no, menu: menu);
+    final cat = petOf(pet ?? '')?.sp == '猫';
+    final c = Checkin(
+        id: _id('ck'), owner: o.id, pet: pet, clinic: clinic, date: today, no: no, menu: menu,
+        place: kPlaces.contains(place) && (place != '猫用の静かなエリア' || cat) ? place : '待合室');
     s.checkins.add(c);
     _ext('${clinics[clinic]}：${o.name} 様がアプリで受付（受付番号 $no）');
     toast('受付しました。受付番号は $no 番です');

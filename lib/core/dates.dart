@@ -33,3 +33,10 @@ String nowHm() {
   final n = DateTime.now();
   return '${n.hour.toString().padLeft(2, '0')}:${n.minute.toString().padLeft(2, '0')}';
 }
+
+/// "HH:MM" に分を足す
+String addMin(String hm, int n) {
+  final p = hm.split(':');
+  final x = int.parse(p[0]) * 60 + int.parse(p[1]) + n;
+  return '${(x ~/ 60).toString().padLeft(2, '0')}:${(x % 60).toString().padLeft(2, '0')}';
+}

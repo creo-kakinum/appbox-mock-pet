@@ -145,5 +145,17 @@ AppState seed(String sc) {
     s.wait.add(WaitEntry(id: 'w0', owner: 'o-sakura', clinic: 'c1', date: d, time: '10:00', menu: '予防', at: '${addDays(t, -1)} 18:02'));
   }
   s.extlog.add('$t 検証データ（シナリオ$sc）を準備しました');
+  if (sc != 'A') {
+    final bd = addDays(t, -21);
+    s.bills.add(Bill(
+        id: 'bl-old', owner: 'o-demo', pet: 'p-komugi', clinic: 'c1', date: bd, no: 'R-${bd.replaceAll('-', '')}-031',
+        items: [('診察料（再診）', 1100), ('ノミ・ダニ予防', 1980)], status: '支払済', paidBy: 'アプリ', paidAt: '$bd 11:42'));
+    s.msgs.addAll([
+      Msg(id: 'm-1', owner: 'o-demo', clinic: 'c1', from: 'owner', text: '先日いただいたお薬、ごはんに混ぜて飲ませても大丈夫でしょうか？',
+          at: '${addDays(t, -6)} 19:12', read: true, answered: true),
+      Msg(id: 'm-2', owner: 'o-demo', clinic: 'c1', from: 'clinic', text: 'ごはんに混ぜていただいて大丈夫です。全部食べたかだけ確認してください。食べ残すようなら、お気軽にご相談ください。',
+          at: '${addDays(t, -5)} 09:40', read: true, by: '受付 森'),
+    ]);
+  }
   return s;
 }

@@ -4,6 +4,7 @@ import '../core/dates.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'common.dart';
+import 'voice_pages.dart';
 import 'diff_pages.dart';
 import 'extra_pages.dart';
 import 'tabs.dart';
@@ -321,7 +322,12 @@ class MyResPage extends StatelessWidget {
             ]),
             const SizedBox(height: 6),
             Text('${jd(r.date)} ${r.time}　${r.menu}${r.detail.isEmpty ? '' : '（${r.detail}）'}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-            Text(st.petOf(r.pet)?.name ?? '', style: const TextStyle(color: Colors.black54)),
+            Text('${st.petOf(r.pet)?.name ?? ''}・料金の目安 ${yen(priceOf(r.menu, r.detail))}〜', style: const TextStyle(color: Colors.black54)),
+            if (r.status == '予約' && r.date == st.today && st.delayOf(r.clinic) > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Notice(Text('本日は約${st.delayOf(r.clinic)}分遅れています（${addMin(r.time, st.delayOf(r.clinic))} ごろの見込み）')),
+              ),
             if (r.status == '予約' && r.date.compareTo(st.today) >= 0) ...[
               const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 6, children: [
@@ -385,6 +391,7 @@ class SettingsPage extends StatelessWidget {
               if (v) Navigator.of(context).popUntil((x) => x.isFirst);
             },
           ),
+          const FontSizeTile(),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('利用規約・プライバシーポリシー'), subtitle: Text('第${o.consentVer}版に同意済み')),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('診察券'), trailing: const Icon(Icons.chevron_right), onTap: () => push(context, const CardPage())),
           const FamilyTile(),

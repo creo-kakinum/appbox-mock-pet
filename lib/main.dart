@@ -12,6 +12,7 @@ import 'data/store.dart';
 import 'ui/common.dart';
 import 'ui/gate_pages.dart';
 import 'ui/panel.dart';
+import 'ui/voice_pages.dart';
 import 'ui/splash.dart';
 import 'ui/tabs.dart';
 
@@ -64,7 +65,10 @@ class _VetAppState extends State<VetApp> {
           GlobalCupertinoLocalizations.delegate,
         ],
         theme: buildTheme(),
-        builder: (context, child) => AppFrame(child: child ?? const SizedBox()),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(StoreScope.of(context).s.fontScale)),
+          child: AppFrame(child: child ?? const SizedBox()),
+        ),
         home: const RootGate(),
       ),
     );
@@ -123,8 +127,8 @@ class AppFrame extends StatelessWidget {
                   top: 8,
                   child: GestureDetector(
                     onTap: () {
-                      st.openNote(n);
                       navKey.currentState?.popUntil((r) => r.isFirst);
+                      openNoteTarget(context, st, n);
                     },
                     child: Material(
                       elevation: 10,

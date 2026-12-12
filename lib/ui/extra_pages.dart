@@ -4,6 +4,7 @@ import '../core/dates.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import 'common.dart';
+import 'voice_pages.dart';
 import 'diff_pages.dart';
 import 'more_pages.dart';
 import 'sub_pages.dart';
@@ -19,6 +20,7 @@ class CheckinPage extends StatefulWidget {
 class _CheckinPageState extends State<CheckinPage> {
   String? pet;
   String menu = '診療';
+  String place = '待合室';
   String? err;
 
   @override
@@ -55,12 +57,17 @@ class _CheckinPageState extends State<CheckinPage> {
                   Text('待ち時間の目安 約${st.waitMinutes(c)}分', style: const TextStyle(color: Colors.white70)),
                 ],
                 const SizedBox(height: 4),
-                Text('${st.petOf(c.pet)?.name ?? ''}・${c.menu}', style: const TextStyle(color: Colors.white70)),
+                Text('${st.petOf(c.pet)?.name ?? ''}・${c.menu}・${c.place}', style: const TextStyle(color: Colors.white70)),
               ]),
             ),
           ),
           const SizedBox(height: 12),
-          const Notice(Text('順番が近づいたら通知でお知らせします。院外（駐車場など）でお待ちいただいても大丈夫です。')),
+          const DelayCard(),
+          Notice(Text(c.place == '車・院外'
+              ? '車・院外でお待ちください。順番が近づいたら通知でお知らせします。'
+              : c.place == '猫用の静かなエリア'
+                  ? '猫用の静かなエリアでお待ちください。犬と離れた場所をご用意しています。'
+                  : '順番が近づいたら通知でお知らせします。院外（駐車場など）でお待ちいただいても大丈夫です。')),
           if (c.status == '待ち')
             OutlinedButton(
               style: OutlinedButton.styleFrom(foregroundColor: kBad, side: const BorderSide(color: kBad)),
@@ -87,6 +94,26 @@ class _CheckinPageState extends State<CheckinPage> {
                 for (final m in kMenus) ChoiceChip(label: Text(m), selected: menu == m, onSelected: (_) => setState(() => menu = m)),
               ]),
             ],
+            const SizedBox(height: 8),
+            const Text('待つ場所', style: TextStyle(fontWeight: FontWeight.w700)),
+            Builder(builder: (_) {
+              final cat = st.petOf(todayRes?.pet ?? pet ?? st.myPets.firstOrNull?.id ?? '')?.sp == '猫';
+              final opts = kPlaces.where((x) => cat || x != '猫用の静かなエリア').toList();
+              final cur = opts.contains(place) ? place : '待合室';
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Wrap(spacing: 8, children: [
+                  for (final x in opts)
+                    ChoiceChip(label: Text(x == '猫用の静かなエリア' ? '猫用エリア' : x), selected: cur == x, onSelected: (_) => setState(() => place = x)),
+                ]),
+                Text(
+                    cur == '車・院外'
+                        ? '車や院外で待てます。順番が近づいたら通知します。'
+                        : cur == '猫用の静かなエリア'
+                            ? '犬と離れた静かな場所でお待ちいただけます。'
+                            : '待合室でお待ちください。',
+                    style: const TextStyle(color: kMute, fontSize: 12)),
+              ]);
+            }),
             if (err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(err!, style: const TextStyle(color: kBad))),
             const SizedBox(height: 12),
             FilledButton(
@@ -97,10 +124,12 @@ class _CheckinPageState extends State<CheckinPage> {
                         clinic: todayRes?.clinic ?? o.members.first.clinic,
                         pet: todayRes?.pet ?? pet ?? st.myPets.first.id,
                         menu: todayRes?.menu ?? menu,
+                        place: place,
                       )),
               child: const Text('受付する'),
             ),
           ]),
+          const DelayCard(),
           const Text('院内の受付機に並ばず、アプリで順番を取れます。', style: TextStyle(color: Colors.black54, fontSize: 13)),
         ],
       ]),
@@ -307,6 +336,8 @@ class ClinicInfoPage extends StatelessWidget {
             Wrap(spacing: 8, children: [
               FilledButton.tonal(onPressed: () => showToast('電話アプリを開きます（${clinicTels[c]}）'), child: const Text('電話する')),
               OutlinedButton(onPressed: () => showToast('地図アプリを開きます'), child: const Text('地図アプリで開く')),
+              OutlinedButton(onPressed: () => push(context, const PricePage()), child: const Text('料金の目安')),
+              OutlinedButton(onPressed: () => push(context, const MsgPage()), child: const Text('メッセージ')),
             ]),
           ]),
         const Text('夜間・休日の急な症状は、夜間救急動物病院へご連絡ください（模擬：0120-000-000）。', style: TextStyle(color: Colors.black54, fontSize: 13)),
@@ -560,9 +591,19 @@ class HomeMenu extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: kShadow),
-            child: Row(children: [for (final w in items) Expanded(child: w)]),
+            child: Column(children: [
+              for (var i = 0; i < items.length; i += 4)
+                Padding(
+                  padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                  child: Row(children: [
+                    for (var k = i; k < i + 4; k++) Expanded(child: k < items.length ? items[k] : const SizedBox()),
+                  ]),
+                ),
+            ]),
           ),
         ]);
+    final um = st.unreadMsgs;
+    final ub = st.myBills.where((b) => b.status == '未払い').length;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Column(children: [
@@ -571,7 +612,11 @@ class HomeMenu extends StatelessWidget {
               badge: ck == null ? null : (ck.status == '診察中' ? '!' : '${st.aheadOf(ck)}')),
           item(Icons.badge_outlined, '診察券', const CardPage(), 'teal'),
           item(Icons.event_note_outlined, '予約一覧', const MyResPage(), 'blue'),
+          item(Icons.chat_bubble_outline, 'メッセージ', const MsgPage(), 'violet', badge: um == 0 ? null : '$um'),
+          item(Icons.currency_yen, 'お会計', const BillsPage(), 'green', badge: ub == 0 ? null : '$ub'),
           item(Icons.local_offer_outlined, 'クーポン', const CouponPage(), 'pink', badge: coupons == 0 ? null : '$coupons'),
+          item(Icons.local_hospital_outlined, '病院の情報', const ClinicInfoPage(), 'blue'),
+          item(Icons.query_stats, '混雑予報', const CrowdPage(), 'violet'),
         ]),
         group('健康管理', [
           item(Icons.edit_calendar_outlined, '体調日記', const DiaryPage(), 'green'),
@@ -580,10 +625,10 @@ class HomeMenu extends StatelessWidget {
           item(Icons.contact_emergency_outlined, '迷子カード', PetCardPage(petId: st.myPets.isEmpty ? '' : st.myPets.first.id), 'coral'),
         ]),
         group('その他', [
-          item(Icons.query_stats, '混雑予報', const CrowdPage(), 'violet'),
-          item(Icons.local_hospital_outlined, '病院の情報', const ClinicInfoPage(), 'blue'),
+          item(Icons.payments_outlined, '料金の目安', const PricePage(), 'amber'),
           item(Icons.family_restroom, '家族共有', const FamilyPage(), 'pink'),
           item(Icons.qr_code_scanner, '病院を追加', const QrPage(), 'gray'),
+          item(Icons.text_fields, '文字の大きさ', const SettingsPage(), 'teal'),
         ]),
       ]),
     );

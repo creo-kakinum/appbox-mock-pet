@@ -8,6 +8,7 @@ import 'diff_pages.dart';
 import 'extra_pages.dart';
 import 'more_pages.dart';
 import 'common.dart';
+import 'voice_pages.dart';
 import 'sub_pages.dart';
 
 /// ホーム・健康手帳・予約・AI相談・お知らせの5タブ（設定は右上）
@@ -143,6 +144,8 @@ class _HomeTabState extends State<HomeTab> {
     final d = nx == null ? 0 : diffDays(st.today, nx.next);
     return ListView(padding: const EdgeInsets.all(16), children: [
       greet,
+      const DelayCard(),
+      const UnpaidBillCard(),
       SizedBox(
         height: 78,
         child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -481,6 +484,7 @@ class ReserveTab extends StatelessWidget {
               }),
           ],
         ),
+      PriceLine(menu: d.menu, detail: d.detail),
       const SizedBox(height: 16),
       FilledButton(
         style: FilledButton.styleFrom(backgroundColor: kAcc, minimumSize: const Size.fromHeight(48)),
@@ -543,7 +547,7 @@ class InboxTab extends StatelessWidget {
               borderRadius: BorderRadius.circular(16), side: BorderSide(color: n.read ? const Color(0xFFD6E1E3) : kAcc)),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () => st.openNote(n),
+            onTap: () => openNoteTarget(context, st, n),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

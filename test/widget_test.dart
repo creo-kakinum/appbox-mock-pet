@@ -146,5 +146,42 @@ void main() {
     st.advance(6);
     expect(st.myCoupons.length, greaterThan(cp));
   });
-}
 
+  test('利用者の声：遅れのお知らせ・アプリ会計・メッセージ・待つ場所・文字の大きさ', () async {
+    final st = await _store();
+    st.s.closedWd.updateAll((k, v) => <int>[]);
+    st.s.closed.updateAll((k, v) => <String>[]);
+    // 遅れのお知らせ：本日予約している自分に通知が届く
+    final n0 = st.myNotes.length;
+    st.evDelay();
+    expect(st.delayOf('c1'), 30);
+    expect(st.myDelay(), 30);
+    expect(st.myNotes.length, greaterThan(n0));
+    expect(st.myNotes.first.go, 'checkin');
+    st.evDelay();
+    expect(st.delayOf('c1'), 0);
+    // 待つ場所：猫は猫用エリアを選べる
+    expect(st.checkIn(clinic: 'c1', pet: 'p-mike', menu: '予防', place: '猫用の静かなエリア'), isNull);
+    expect(st.myCheckin!.place, '猫用の静かなエリア');
+    // アプリ会計：来院登録で明細が届き、アプリで支払える
+    st.evVisit();
+    final b = st.unpaidBill!;
+    expect(b.total, greaterThan(0));
+    expect(st.myNotes.any((n) => n.go == 'bills'), isTrue);
+    st.payBill(b);
+    expect(b.status, '支払済');
+    expect(st.unpaidBill, isNull);
+    // メッセージ：送信 → 病院が返信 → 未読
+    expect(st.sendMsg('', photo: null), isNotNull);
+    expect(st.sendMsg('右目が少し赤いです', photo: 'p-komugi'), isNull);
+    st.evReply();
+    expect(st.unreadMsgs, 1);
+    expect(st.myMsgs.where((m) => m.from == 'owner').every((m) => m.answered), isTrue);
+    st.readMsgs();
+    expect(st.unreadMsgs, 0);
+    // 文字の大きさは初期化しても残る
+    st.setFontScale(1.3);
+    st.reset('B');
+    expect(st.s.fontScale, 1.3);
+  });
+}
