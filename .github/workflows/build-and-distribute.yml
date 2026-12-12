@@ -40,6 +40,9 @@ jobs:
           flutter create --platforms=android,web --org jp.co.creo --project-name vet_member_app .
           # アプリ名を日本語に
           sed -i 's/android:label="[^"]*"/android:label="さくら動物病院(モック)"/' android/app/src/main/AndroidManifest.xml
+          # Webフォント（google_fonts）の取得と管理Webを開くリンクのため、リリース版にもインターネット権限と https の問い合わせを入れる
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          if grep -q '<queries>' android/app/src/main/AndroidManifest.xml; then sed -i 's#<queries>#<queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent>#' android/app/src/main/AndroidManifest.xml; else sed -i 's#</manifest>#<queries><intent><action android:name="android.intent.action.VIEW"/><data android:scheme="https"/></intent></queries>\n</manifest>#' android/app/src/main/AndroidManifest.xml; fi
           sed -i 's#<title>[^<]*</title>#<title>さくら動物病院（モック）</title>#' web/index.html
           sed -i 's#name="apple-mobile-web-app-title" content="[^"]*"#name="apple-mobile-web-app-title" content="さくら動物病院"#' web/index.html
           # 起動直後（Flutterが動き出す前）の背景をスプラッシュと同じ色に

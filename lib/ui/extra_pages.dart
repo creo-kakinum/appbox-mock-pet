@@ -513,49 +513,79 @@ class _WeightPainter extends CustomPainter {
 /// ホームのメニュー
 class HomeMenu extends StatelessWidget {
   const HomeMenu({super.key});
+  static const _t = {
+    'teal': (Color(0xFFE3F2F4), Color(0xFF0B6E7F)),
+    'coral': (Color(0xFFFDEAE4), Color(0xFFE0573A)),
+    'amber': (Color(0xFFFDF1DC), Color(0xFFC07D12)),
+    'green': (Color(0xFFE2F4EA), Color(0xFF1D7F4E)),
+    'violet': (Color(0xFFEFEAFD), Color(0xFF6A4FD0)),
+    'blue': (Color(0xFFE4EFFD), Color(0xFF2C6FD1)),
+    'pink': (Color(0xFFFDE8F0), Color(0xFFC43D78)),
+    'gray': (Color(0xFFEEF1F3), Color(0xFF55656B)),
+  };
   @override
   Widget build(BuildContext context) {
     final st = StoreScope.of(context);
     final ck = st.myCheckin;
     final coupons = st.myCoupons.where((c) => !c.used && c.until.compareTo(st.today) >= 0).length;
     final meds = st.myMeds.where((m) => st.medDue(m).compareTo(st.today) <= 0).length;
-    Widget item(IconData i, String l, Widget page, {String? badge}) => InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => push(context, page),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFD6E1E3))),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Badge(isLabelVisible: badge != null, label: Text(badge ?? ''), child: Icon(i, color: kPri, size: 28)),
-              const SizedBox(height: 4),
-              Text(l, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-            ]),
+    Widget item(IconData i, String l, Widget page, String tint, {String? badge}) {
+      final (bg, fg) = _t[tint]!;
+      return InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => push(context, page),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Badge(
+              isLabelVisible: badge != null,
+              label: Text(badge ?? ''),
+              backgroundColor: kAcc,
+              child: Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(15)),
+                child: Icon(i, color: fg, size: 24),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(l, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: kInk)),
+          ]),
+        ),
+      );
+    }
+
+    Widget group(String title, List<Widget> items) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SecHead(title),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), boxShadow: kShadow),
+            child: Row(children: [for (final w in items) Expanded(child: w)]),
           ),
-        );
+        ]);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: GridView.count(
-        crossAxisCount: 3,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 1.15,
-        children: [
-          item(Icons.how_to_reg_outlined, ck == null ? '受付する' : '受付 ${ck.no}番', const CheckinPage(), badge: ck == null ? null : (ck.status == '診察中' ? '!' : '${st.aheadOf(ck)}')),
-          item(Icons.badge_outlined, '診察券', const CardPage()),
-          item(Icons.local_offer_outlined, 'クーポン', const CouponPage(), badge: coupons == 0 ? null : '$coupons'),
-          item(Icons.event_note_outlined, '予約一覧', const MyResPage()),
-          item(Icons.local_hospital_outlined, '病院の情報', const ClinicInfoPage()),
-          item(Icons.edit_calendar_outlined, '体調日記', const DiaryPage()),
-          item(Icons.event_repeat, '予防プラン', const PlanPage()),
-          item(Icons.medication_outlined, 'おうちのお薬', const MedsPage(), badge: meds == 0 ? null : '$meds'),
-          item(Icons.query_stats, '混雑予報', const CrowdPage()),
-          item(Icons.family_restroom, '家族共有', const FamilyPage()),
-          item(Icons.badge_outlined, '迷子カード', PetCardPage(petId: st.myPets.isEmpty ? '' : st.myPets.first.id)),
-          item(Icons.qr_code_scanner, '病院を追加', const QrPage()),
-        ],
-      ),
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(children: [
+        group('よく使う', [
+          item(Icons.how_to_reg_outlined, ck == null ? '受付する' : '受付 ${ck.no}番', const CheckinPage(), 'coral',
+              badge: ck == null ? null : (ck.status == '診察中' ? '!' : '${st.aheadOf(ck)}')),
+          item(Icons.badge_outlined, '診察券', const CardPage(), 'teal'),
+          item(Icons.event_note_outlined, '予約一覧', const MyResPage(), 'blue'),
+          item(Icons.local_offer_outlined, 'クーポン', const CouponPage(), 'pink', badge: coupons == 0 ? null : '$coupons'),
+        ]),
+        group('健康管理', [
+          item(Icons.edit_calendar_outlined, '体調日記', const DiaryPage(), 'green'),
+          item(Icons.event_repeat, '予防プラン', const PlanPage(), 'teal'),
+          item(Icons.medication_outlined, 'おうちのお薬', const MedsPage(), 'amber', badge: meds == 0 ? null : '$meds'),
+          item(Icons.contact_emergency_outlined, '迷子カード', PetCardPage(petId: st.myPets.isEmpty ? '' : st.myPets.first.id), 'coral'),
+        ]),
+        group('その他', [
+          item(Icons.query_stats, '混雑予報', const CrowdPage(), 'violet'),
+          item(Icons.local_hospital_outlined, '病院の情報', const ClinicInfoPage(), 'blue'),
+          item(Icons.family_restroom, '家族共有', const FamilyPage(), 'pink'),
+          item(Icons.qr_code_scanner, '病院を追加', const QrPage(), 'gray'),
+        ]),
+      ]),
     );
   }
 }

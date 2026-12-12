@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'core/dates.dart';
 import 'core/env.dart';
 import 'data/data_source.dart';
 import 'data/store.dart';
@@ -60,12 +63,7 @@ class _VetAppState extends State<VetApp> {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(seedColor: kPri, primary: kPri, secondary: kAcc),
-          scaffoldBackgroundColor: const Color(0xFFEEF3F4),
-          appBarTheme: const AppBarTheme(backgroundColor: kPri, foregroundColor: Colors.white),
-        ),
+        theme: buildTheme(),
         builder: (context, child) => AppFrame(child: child ?? const SizedBox()),
         home: const RootGate(),
       ),
@@ -109,31 +107,9 @@ class AppFrame extends StatelessWidget {
     final st = StoreScope.of(context);
     final n = st.push;
     return Material(
-      color: kPri,
+      color: Colors.white,
       child: Column(children: [
-        if (isMock)
-          Container(
-            color: kAcc,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
-                child: Row(children: [
-                  const Text('モック版', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text('実在の個人情報は入力しないでください',
-                        style: TextStyle(color: Colors.white, fontSize: 11), overflow: TextOverflow.ellipsis),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: Colors.black26, visualDensity: VisualDensity.compact),
-                    onPressed: () => navKey.currentState?.push(MaterialPageRoute(builder: (_) => const ScenarioPanelPage())),
-                    child: const Text('操作パネル'),
-                  ),
-                ]),
-              ),
-            ),
-          ),
+        if (isMock) const MockBar(),
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
@@ -181,6 +157,160 @@ class AppFrame extends StatelessWidget {
           ),
         ),
       ]),
+    );
+  }
+}
+
+
+/// デザインシステム：白いカード＋柔らかい影、大きめの角丸、見出しは丸ゴシック（M PLUS Rounded 1c）、本文は Noto Sans JP
+ThemeData buildTheme() {
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: ColorScheme.fromSeed(seedColor: kPri, primary: kPri, secondary: kAcc, surface: Colors.white),
+    scaffoldBackgroundColor: kBg,
+  );
+  final body = GoogleFonts.notoSansJpTextTheme(base.textTheme).apply(bodyColor: kInk, displayColor: kInk);
+  TextStyle? r(TextStyle? s) => s == null ? null : GoogleFonts.mPlusRounded1c(textStyle: s, fontWeight: FontWeight.w800);
+  final text = body.copyWith(
+    displaySmall: r(body.displaySmall),
+    headlineSmall: r(body.headlineSmall),
+    headlineMedium: r(body.headlineMedium),
+    titleLarge: r(body.titleLarge),
+  );
+  const shape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14)));
+  final btnText = GoogleFonts.mPlusRounded1c(fontWeight: FontWeight.w800, fontSize: 15);
+  return base.copyWith(
+    textTheme: text,
+    appBarTheme: AppBarTheme(
+      backgroundColor: Colors.white,
+      foregroundColor: kInk,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      iconTheme: const IconThemeData(color: kPri),
+      actionsIconTheme: const IconThemeData(color: kPri),
+      shape: const Border(bottom: BorderSide(color: kLine)),
+      titleTextStyle: GoogleFonts.mPlusRounded1c(fontSize: 18, fontWeight: FontWeight.w800, color: kInk),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: kSoft,
+      height: 66,
+      labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: s.contains(WidgetState.selected) ? kPri : kMute)),
+      iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(color: s.contains(WidgetState.selected) ? kPri : kMute, size: 24)),
+    ),
+    cardTheme: const CardThemeData(color: Colors.white, surfaceTintColor: Colors.transparent, elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(18)))),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: shape, textStyle: btnText, minimumSize: const Size(0, 44))),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(shape: shape, textStyle: btnText, minimumSize: const Size(0, 44), side: const BorderSide(color: kLine), backgroundColor: Colors.white)),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(textStyle: btnText.copyWith(fontSize: 14))),
+    chipTheme: base.chipTheme.copyWith(shape: const StadiumBorder(), side: const BorderSide(color: kLine)),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kLine)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kLine)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kPri, width: 2)),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(style: SegmentedButton.styleFrom(selectedBackgroundColor: kSoft, selectedForegroundColor: kPri, side: const BorderSide(color: kLine))),
+    dividerTheme: const DividerThemeData(color: kLine, space: 1),
+    listTileTheme: const ListTileThemeData(iconColor: kPri),
+    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+    dialogTheme: DialogThemeData(backgroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22))),
+    bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Colors.white, showDragHandle: true,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24)))),
+  );
+}
+
+
+/// モック用の操作を1行に集約したバー（モック表示・ユーザー切替・管理Web・日付・シナリオ操作）
+class MockBar extends StatelessWidget {
+  const MockBar({super.key});
+  static const adminUrl = 'https://creo-kakinum.github.io/appbox-mock-pet/html-mock/#admin';
+  @override
+  Widget build(BuildContext context) {
+    final st = StoreScope.of(context);
+    final cur = st.me;
+    final nt = st.nextTrigger();
+    Widget ib(IconData i, String tip, VoidCallback f) => Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: Tooltip(
+            message: tip,
+            child: Material(
+              color: Colors.black.withValues(alpha: .18),
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: f,
+                child: SizedBox(width: 32, height: 32, child: Icon(i, color: Colors.white, size: 18)),
+              ),
+            ),
+          ),
+        );
+    return Container(
+      decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFEF6A4C), kAcc])),
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          height: 44,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(children: [
+              Tooltip(
+                message: '検証用のモックです。実在の氏名・電話番号・普段使いのパスワードは入力しないでください。',
+                triggerMode: TooltipTriggerMode.tap,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(7)),
+                  child: const Text('モック', style: TextStyle(color: Color(0xFFD9532F), fontSize: 12, fontWeight: FontWeight.w800)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: PopupMenuButton<String>(
+                  tooltip: 'モックのユーザーを切り替える',
+                  onSelected: (v) => st.mockSwitch(v.isEmpty ? null : v),
+                  itemBuilder: (_) => [
+                    for (final o in st.appUsers)
+                      CheckedPopupMenuItem(value: o.id, checked: cur?.id == o.id, child: Text(o.name)),
+                    const PopupMenuDivider(),
+                    CheckedPopupMenuItem(value: '', checked: cur == null, child: const Text('未ログイン（はじめの画面）')),
+                  ],
+                  child: Container(
+                    height: 32,
+                    padding: const EdgeInsets.only(left: 8, right: 4),
+                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .18), borderRadius: BorderRadius.circular(10)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.person_outline, color: Colors.white, size: 16),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(cur?.name ?? '未ログイン',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                      ),
+                      const Icon(Icons.arrow_drop_down, color: Colors.white, size: 18),
+                    ]),
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Text(jd(st.today), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+              ib(Icons.fast_forward_rounded, nt == null ? '日付を1日進める' : '次の通知日（${jd(nt.d)}）まで進める', () => st.advance(nt?.n ?? 1)),
+              ib(Icons.desktop_windows_outlined, '管理Webを開く', () => launchUrl(Uri.parse(adminUrl), mode: LaunchMode.externalApplication)),
+              ib(Icons.tune_rounded, 'シナリオ操作パネル',
+                  () => navKey.currentState?.push(MaterialPageRoute(builder: (_) => const ScenarioPanelPage()))),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

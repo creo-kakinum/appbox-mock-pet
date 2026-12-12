@@ -30,30 +30,46 @@ class WelcomePage extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(20), children: [
-          const SizedBox(height: 40),
-          const Center(child: Avatar('さ', 1, size: 88)),
-          const SizedBox(height: 14),
-          const Center(child: Text('さくら動物病院アプリ', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
-          const SizedBox(height: 4),
-          const Center(child: Text('予防の時期のお知らせ・予約・診察券', style: TextStyle(color: Colors.black54))),
+          const SizedBox(height: 36),
+          Row(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            PetAvatar(Pet(id: 'w-dog', owner: '', name: '犬', sp: '犬', breed: '', birth: ''), size: 96),
+            Transform.translate(
+                offset: const Offset(-12, 0),
+                child: PetAvatar(Pet(id: 'w-cat5', owner: '', name: '猫', sp: '猫', breed: '', birth: ''), size: 78)),
+          ]),
+          const SizedBox(height: 16),
+          const Center(child: Text('さくら動物病院', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: kInk))),
+          const SizedBox(height: 6),
+          const Center(
+              child: Text('予防の時期のお知らせ・予約・診察券を、\nひとつのアプリで', textAlign: TextAlign.center, style: TextStyle(color: kMute, height: 1.5))),
           const SizedBox(height: 28),
           if (st.pendingJoin != null)
             Notice(Text('受付のQRを読み取りました：${clinics[st.pendingJoin]}。会員登録またはログインすると、この病院の診察券が入ります。')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: kAcc, minimumSize: const Size.fromHeight(48)),
-            onPressed: () => st.login('demo@example.com', 'mock1234'),
-            child: const Text('テスト用アカウントでログイン（検証 太郎）'),
-          ),
-          const SizedBox(height: 8),
-          FilledButton.tonal(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-            onPressed: () => st.login('sakura@example.com', 'mock1234'),
-            child: const Text('もう1人のアカウントでログイン（仮名 さくら）'),
-          ),
-          const SizedBox(height: 20),
-          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => st.setAuthView('signup'), child: const Text('はじめての方（会員登録）')),
+          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: () => st.setAuthView('signup'), child: const Text('はじめての方（会員登録）')),
           const SizedBox(height: 10),
-          OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => st.setAuthView('login'), child: const Text('ログイン')),
+          OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: () => st.setAuthView('login'), child: const Text('ログイン')),
+          const SizedBox(height: 18),
+          Section(children: [
+            const Text('テスト用アカウント（ワンタップでログイン）', style: TextStyle(color: kMute, fontSize: 12)),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(
+                child: FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: kAcc, minimumSize: const Size.fromHeight(46)),
+                  onPressed: () => st.login('demo@example.com', 'mock1234'),
+                  child: const Text('検証 太郎'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonal(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                  onPressed: () => st.login('sakura@example.com', 'mock1234'),
+                  child: const Text('仮名 さくら'),
+                ),
+              ),
+            ]),
+          ]),
         ]),
       ),
     );

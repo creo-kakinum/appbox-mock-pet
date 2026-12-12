@@ -21,7 +21,6 @@ class PlanPage extends StatelessWidget {
     for (final it in items) {
       byMonth.putIfAbsent(it.date.substring(0, 7), () => []).add(it);
     }
-    final pets = st.myPets;
     return Scaffold(
       appBar: AppBar(title: const Text('年間予防プラン')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -57,7 +56,7 @@ class PlanPage extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFD6E1E3))),
               child: ListTile(
                 dense: true,
-                leading: Avatar(st.petOf(it.pet)?.name ?? '?', pets.indexWhere((p) => p.id == it.pet), size: 34),
+                leading: PetAvatar(st.petOf(it.pet), size: 34),
                 title: Text('${st.petOf(it.pet)?.name}・${it.type}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('目安 ${jd(it.date)}'),
                 trailing: it.booked ? const Pill('予約済み', bg: kOk, fg: Colors.white) : const Pill('未予約', bg: kWarn),
@@ -117,7 +116,7 @@ class MedsPage extends StatelessWidget {
             final todayDue = d == 0;
             return Section(border: late || todayDue ? kAcc : null, children: [
               Row(children: [
-                Avatar(st.petOf(m.pet)?.name ?? '?', st.myPets.indexWhere((p) => p.id == m.pet), size: 34),
+                PetAvatar(st.petOf(m.pet), size: 34),
                 const SizedBox(width: 10),
                 Expanded(child: Text('${st.petOf(m.pet)?.name}・${m.name}', style: const TextStyle(fontWeight: FontWeight.w700))),
               ]),
@@ -352,7 +351,7 @@ class _PetCardPageState extends State<PetCardPage> {
             ]),
             const SizedBox(height: 12),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Avatar(p.name, st.myPets.indexOf(p), size: 72),
+              PetAvatar(p, size: 72),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

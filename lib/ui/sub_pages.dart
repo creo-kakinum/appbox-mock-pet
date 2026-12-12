@@ -193,7 +193,7 @@ class PetDetailPage extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Section(children: [
           Row(children: [
-            Avatar(p.name, st.myPets.indexOf(p)),
+            PetAvatar(p),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

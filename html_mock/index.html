@@ -28,16 +28,27 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .mockbar{position:sticky;top:0;z-index:50;background:var(--acc);color:#fff;font-weight:700;padding:6px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px}
 .mockbar b{font-size:14px}.mockbar .sp{flex:1}.mockbar .short{display:none}
 .mockbar .chip{background:rgba(0,0,0,.18);padding:2px 10px;border-radius:99px;white-space:nowrap}
-.tabs{display:none;gap:4px;padding:8px 10px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:31px;z-index:40}
-.tabs a{flex:1;text-align:center;padding:10px 4px;border-radius:10px;text-decoration:none;color:var(--ink);font-weight:700;font-size:14px}
-.tabs a.on{background:var(--pri);color:var(--pri-ink)}
+/* モック用の操作を1行に集約したバー */
+.mockbar{flex-wrap:nowrap!important;gap:8px!important;height:44px;padding:0 10px 0 14px!important;white-space:nowrap;overflow:hidden}
+.mockbar .mk{background:#fff;color:#d9532f;border-radius:7px;padding:2px 8px;font-size:12px;font-weight:800;flex:none;cursor:help}
+.mockbar .long{font-size:12px;font-weight:600;opacity:.95;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.vsw{display:none;background:rgba(0,0,0,.18);border-radius:10px;padding:3px;gap:2px;flex:none}
+.vsw a{color:#fff;text-decoration:none;font-size:12px;font-weight:700;padding:5px 9px;border-radius:7px;line-height:1}
+.vsw a.on{background:#fff;color:#d9532f}
+.usw{display:flex;align-items:center;gap:4px;background:rgba(0,0,0,.18);border-radius:10px;padding:0 4px 0 8px;height:30px;flex:0 1 auto;min-width:0}
+.usw svg{width:15px;height:15px;flex:none}.usw em{font-style:normal;font-size:11px;opacity:.85;font-weight:700}
+.usw select{background:transparent;border:0;color:#fff;font-weight:700;font-size:12px;max-width:170px;min-width:0;padding:0 2px;cursor:pointer}
+.usw select option,.usw select optgroup{color:#1b2b30;background:#fff}
+.mockbar .chip{font-size:12px;flex:none}
+.mockbar .ib{background:rgba(0,0,0,.18);border:0;color:#fff;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;flex:none;padding:0}
+.mockbar .ib svg{width:16px;height:16px}
 .wrap{display:grid;grid-template-columns:400px minmax(0,1fr) 320px;gap:18px;padding:18px;max-width:1720px;margin:0 auto;align-items:start}
 .col h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:700}
 @media(max-width:1300px){.wrap{grid-template-columns:400px minmax(0,1fr)}#colPanel{grid-column:1/-1}}
-@media(max-width:860px){.mockbar .long{display:none}.mockbar .short{display:inline;font-size:12px}.mockbar{padding:6px 12px}.tabs{display:flex}.wrap{display:block;padding:0}.col{display:none}.col.show{display:block}.col h2{display:none}#colPanel,#colAdmin{padding:12px}.fbbtn{bottom:78px!important;right:10px!important;min-height:38px!important;font-size:13px}}
+@media(max-width:1100px){.mockbar .long{display:none}}
+@media(max-width:860px){.vsw{display:flex}.mockbar .wide,.usw em{display:none}.mockbar{padding:0 8px!important;gap:6px!important}.usw select{max-width:112px}body[data-view=admin] .usw.o,body:not([data-view=admin]) .usw.s,#mockRestart{display:none}.usw{flex:0 1 auto;min-width:0}.usw select{max-width:none;width:100%;min-width:0}.vsw a{padding:5px 7px}.wrap{display:block;padding:0}.col{display:none}.col.show{display:block}.col h2{display:none}#colPanel,#colAdmin{padding:12px}.fbbtn{bottom:78px!important;right:10px!important;min-height:38px!important;font-size:13px}}
 </style>
-<div class="mockbar" role="status"><b>モック版</b><span class="long">検証用です。実在の氏名・電話番号・普段使いのパスワードは入力しないでください。</span><span class="short">実在の個人情報は入力しないでください</span><span class="sp"></span><span class="chip" id="sync">モックデータ</span><span class="chip" id="clock"></span></div>
-<nav class="tabs" id="tabs"><a href="#app" data-tab="app">スマホアプリ</a><a href="#admin" data-tab="admin">管理Web</a><a href="#panel" data-tab="panel">シナリオ操作</a></nav>
+<div class="mockbar" role="region" aria-label="モック用の操作"><b class="mk" title="検証用のモックです。実在の氏名・電話番号・普段使いのパスワードは入力しないでください。">モック</b><span class="long">実在の個人情報は入力しないでください</span><nav class="vsw" id="tabs" aria-label="表示の切り替え"><a href="#app" data-tab="app">アプリ</a><a href="#admin" data-tab="admin">管理</a><a href="#panel" data-tab="panel">操作</a></nav><span class="sp"></span><label class="usw o" title="スマホアプリのユーザーを切り替える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><em>アプリ</em><select id="mockUser" aria-label="スマホアプリのユーザー切り替え"></select></label><label class="usw s" title="管理Webのユーザーを切り替える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><em>管理</em><select id="mockStaff" aria-label="管理Webのユーザー切り替え"></select></label><span class="chip wide" id="clock"></span><button class="ib" id="mockNext" data-a="adv" data-n="1" title="次の通知日まで日付を進める" aria-label="次の通知日まで日付を進める"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l7 7-7 7M13 5l7 7-7 7"/></svg></button><button class="ib" id="mockRestart" data-a="restartApp" title="アプリを再起動（スプラッシュから表示）" aria-label="アプリを再起動"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button></div>
 <div class="wrap">
 
 <style>
@@ -83,7 +94,7 @@ textarea.in{min-height:96px;line-height:1.5}textarea.mono{font:13px/1.5 ui-monos
 .seg{display:flex;background:var(--soft);border-radius:12px;padding:3px}
 .seg button{flex:1;border:0;background:none;min-height:38px;border-radius:9px;font-weight:700;font-size:13px}.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .card-id{border-radius:18px;padding:18px;color:#fff;background:linear-gradient(135deg,#0b6e7f,#0f4b57);box-shadow:0 14px 30px -18px #0b6e7f;margin-bottom:14px}
-.card-id .no{font:800 24px "M PLUS Rounded 1c";letter-spacing:.06em}
+.card-id .no{font:800 24px "M PLUS Rounded 1c","Noto Sans JP",sans-serif;letter-spacing:.06em}
 .bc{background:#fff;border-radius:10px;padding:8px;margin-top:12px;text-align:center}.bc svg{width:100%;height:auto;max-height:90px}
 .empty{text-align:center;color:var(--mute);padding:28px 10px}
 .hero{border-radius:18px;padding:16px;background:var(--soft);margin-bottom:12px}
@@ -106,7 +117,7 @@ textarea.in{min-height:96px;line-height:1.5}textarea.mono{font:13px/1.5 ui-monos
 .mitem{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 4px;display:grid;justify-items:center;gap:4px;font-size:12px;font-weight:700}
 .mitem .mic{line-height:0;color:var(--pri)}.mitem .badge{top:6px;left:auto;right:14px}
 .ticket{border-radius:20px;padding:20px;color:#fff;background:linear-gradient(135deg,#0b6e7f,#0f4b57);text-align:center;margin-bottom:12px}.ticket.now{background:linear-gradient(135deg,#e8603c,#c94a2a)}
-.ticket .tno{font:800 64px/1.1 "M PLUS Rounded 1c"}.ticket .mute2{opacity:.8;font-size:13px}
+.ticket .tno{font:800 64px/1.1 "M PLUS Rounded 1c","Noto Sans JP",sans-serif}.ticket .mute2{opacity:.8;font-size:13px}
 .stamps{display:flex;justify-content:space-evenly;margin:12px 0 8px}.stamps span{width:48px;height:48px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;color:var(--line)}.stamps span.on{background:var(--acc);border-color:var(--acc);color:#fff}.stamps svg{fill:currentColor;stroke:none}
 .cert{background:#fff;color:#111;border:2px solid var(--pri);border-radius:14px;padding:18px;margin-bottom:12px}.cert hr{border:0;border-top:1px solid #ddd;margin:12px 0}
 .seal{width:64px;height:64px;border-radius:50%;border:2px solid #c23b2b;color:#c23b2b;display:grid;place-items:center;text-align:center;font-size:11px;font-weight:800;line-height:1.2}
@@ -114,8 +125,8 @@ textarea.in{min-height:96px;line-height:1.5}textarea.mono{font:13px/1.5 ui-monos
 .sp-in{text-align:center;animation:spIn .9s cubic-bezier(.34,1.56,.64,1) both}
 @keyframes spIn{from{opacity:0;transform:scale(.82)}}
 .sp-logo{position:relative;width:112px;height:112px;margin:0 auto 22px;background:#fff;border-radius:30px;display:grid;place-items:center;box-shadow:0 10px 24px rgba(0,0,0,.25)}
-.sp-logo span{font:800 56px "M PLUS Rounded 1c";color:#0b6e7f}.sp-logo i{position:absolute;right:14px;bottom:12px;width:30px;height:30px;border-radius:50%;background:#e8603c;display:grid;place-items:center;color:#fff}.sp-logo i svg{width:18px;height:18px;fill:#fff;stroke:none}
-.sp-name{font:800 26px "M PLUS Rounded 1c";letter-spacing:.08em}.sp-sub{opacity:.75;letter-spacing:.3em;margin-top:4px}
+.sp-logo span{font:800 56px "M PLUS Rounded 1c","Noto Sans JP",sans-serif;color:#0b6e7f}.sp-logo i{position:absolute;right:14px;bottom:12px;width:30px;height:30px;border-radius:50%;background:#e8603c;display:grid;place-items:center;color:#fff}.sp-logo i svg{width:18px;height:18px;fill:#fff;stroke:none}
+.sp-name{font:800 26px "M PLUS Rounded 1c","Noto Sans JP",sans-serif;letter-spacing:.08em}.sp-sub{opacity:.75;letter-spacing:.3em;margin-top:4px}
 .sp-foot{position:absolute;left:0;right:0;bottom:40px;text-align:center;font-size:12px;opacity:.8;animation:spIn .9s both}
 .sp-spin{width:22px;height:22px;margin:0 auto 14px;border:2.5px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -149,7 +160,7 @@ th{font-size:12px;color:var(--mute);font-weight:700}td.n{text-align:right;font-v
 .bars .cur{position:absolute;left:0;top:0;bottom:0;background:var(--pri);border-radius:6px}
 .bars .prev{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--acc)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
-.kpi{background:var(--bg);border-radius:12px;padding:12px}.kpi b{font:800 26px "M PLUS Rounded 1c";display:block}
+.kpi{background:var(--bg);border-radius:12px;padding:12px}.kpi b{font:800 26px "M PLUS Rounded 1c","Noto Sans JP",sans-serif;display:block}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
 .login{max-width:400px;margin:50px auto;padding:0 16px}
 .qrw{background:#fff;border-radius:12px;padding:10px;width:200px}.qrw svg{width:100%;height:auto;display:block}
@@ -163,7 +174,7 @@ th{font-size:12px;color:var(--mute);font-weight:700}td.n{text-align:right;font-v
 .pnl{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
 .pnl h4{margin:16px 0 6px;font-size:14px}.pnl h4:first-child{margin-top:0}
 .pnl .btn{margin:3px 0}
-.big{font:800 30px "M PLUS Rounded 1c";color:var(--pri)}
+.big{font:800 30px "M PLUS Rounded 1c","Noto Sans JP",sans-serif;color:var(--pri)}
 .log{max-height:240px;overflow:auto;font-size:12px;background:var(--bg);border-radius:10px;padding:8px}
 .log div{padding:3px 0;border-bottom:1px dashed var(--line)}
 .acct td{font-size:12px;padding:5px 4px}.acct td:first-child{white-space:nowrap}
@@ -178,6 +189,98 @@ th{font-size:12px;color:var(--mute);font-weight:700}td.n{text-align:right;font-v
 <div id="modalRoot"></div>
 <p class="mute" style="text-align:center;padding:8px 16px 70px">病院名・飼い主・ペット・電話番号・数値はすべて架空の模擬データです。</p>
 
+<style id="design">
+/* ===== デザインシステム（v2）：白いカード＋柔らかい影、角丸、丸ゴシックの見出し ===== */
+:root{--bg:light-dark(#f1f5f5,#0d1517);--card:light-dark(#fff,#16232a);--line:light-dark(#e4ecee,#253740);--soft:light-dark(#e6f3f4,#173039);--pri:light-dark(#0b6e7f,#4cc0d1);--pri2:light-dark(#0e8a9c,#5fd0df);--acc:light-dark(#ef6a4c,#ff8a66);
+  --sh:0 1px 2px rgba(14,48,56,.06),0 8px 24px -12px rgba(14,48,56,.22);--sh2:0 2px 4px rgba(14,48,56,.08),0 16px 32px -16px rgba(14,48,56,.35)}
+.screen{background:var(--bg)}
+.sbar{background:var(--card)}
+.ahead{background:var(--card);color:var(--ink);padding:8px 10px 10px;border-bottom:1px solid var(--line)}
+.ahead h3{font-size:18px;font-weight:800;letter-spacing:.02em}
+.ahead button{color:var(--pri)}
+.ahead .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--pri2),var(--pri));color:#fff;display:grid;place-items:center;font:800 16px "M PLUS Rounded 1c","Noto Sans JP",sans-serif;flex:none;margin-left:4px}
+.abody{padding:14px 14px 22px}
+.c{border:0;border-radius:18px;box-shadow:var(--sh);padding:16px}
+.c h4{font-family:"M PLUS Rounded 1c","Noto Sans JP",sans-serif;font-weight:800;font-size:15px}
+.btn{border-radius:14px;font-family:"M PLUS Rounded 1c","Noto Sans JP",sans-serif;font-weight:800;letter-spacing:.02em;transition:transform .08s,box-shadow .2s}
+.btn:active{transform:scale(.98)}
+.btn:not(.line):not(.ghost):not(.bad):not(.ai){box-shadow:0 6px 14px -8px color-mix(in srgb,var(--pri) 70%,transparent)}
+.btn.acc{box-shadow:0 6px 14px -8px color-mix(in srgb,var(--acc) 80%,transparent)!important}
+.btn.line{border-color:var(--line);background:var(--card)}
+.btn.sm{border-radius:10px}
+.pill{border-radius:8px;padding:2px 8px}
+.in{border-color:var(--line);border-radius:12px;background:var(--card)}
+.in:focus{outline:0;border-color:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 20%,transparent)}
+.seg{border-radius:14px;padding:4px}.seg button{border-radius:10px}.seg button.on{box-shadow:0 1px 2px rgba(0,0,0,.08),0 2px 8px -4px rgba(0,0,0,.2);color:var(--pri)}
+.alert{border-radius:14px}
+.li{border-bottom-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.anav{border-top:1px solid var(--line);padding-bottom:4px}
+.anav button{padding:7px 0 8px;font-weight:600}
+.anav button svg{position:relative;z-index:1;width:22px;height:22px}
+.anav button.on{color:var(--pri)}
+.anav button.on::before{content:"";position:absolute;top:4px;left:50%;width:54px;height:30px;margin-left:-27px;border-radius:15px;background:var(--soft)}
+.badge{z-index:2;box-shadow:0 0 0 2px var(--card)}
+.push{border-radius:20px;box-shadow:var(--sh2)}
+/* ペットのイラスト */
+.pava{display:block;flex:none;border-radius:50%}
+/* ホーム */
+.greet{display:flex;align-items:flex-end;justify-content:space-between;margin:2px 2px 12px}
+.greet .gh{margin:2px 0 0;font:800 22px/1.2 "M PLUS Rounded 1c","Noto Sans JP",sans-serif;letter-spacing:.02em}
+.petrow{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 12px;margin:0 -2px}
+.pchip{flex:none;display:grid;justify-items:center;gap:4px;background:none;border:0;padding:0;font-size:12px;font-weight:700;color:var(--mute)}
+.pchip .pava,.pchip .plus{box-shadow:0 0 0 3px var(--card),0 0 0 5px transparent;transition:box-shadow .2s}
+.pchip.on{color:var(--ink)}.pchip.on .pava{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--pri)}
+.pchip .plus{width:44px;height:44px;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;font-size:20px;color:var(--mute)}
+.heroc{position:relative;overflow:hidden;border-radius:22px;padding:16px;color:#fff;background:linear-gradient(140deg,#0e8a9c 0%,#0b6e7f 55%,#09505c 100%);box-shadow:0 16px 30px -18px #0b6e7f;margin-bottom:14px}
+.heroc::after{content:"";position:absolute;right:-30px;top:-30px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.08)}
+.heroc::before{content:"";position:absolute;right:40px;bottom:-60px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.06)}
+.hc-top{display:flex;gap:12px;align-items:center;position:relative;z-index:1}
+.hc-top .pava{box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+.hc-name{font:800 20px "M PLUS Rounded 1c","Noto Sans JP",sans-serif}.hc-sub{font-size:12px;opacity:.8}
+.hc-mid{display:flex;align-items:flex-end;justify-content:space-between;margin:14px 0 12px;position:relative;z-index:1}
+.hc-next small{display:block;font-size:12px;opacity:.8}.hc-next b{font:800 17px "M PLUS Rounded 1c","Noto Sans JP",sans-serif}
+.hc-count{text-align:right;line-height:1}.hc-count b{font:800 44px "M PLUS Rounded 1c","Noto Sans JP",sans-serif}.hc-count span{font-size:13px;font-weight:700;opacity:.85;margin-left:2px}
+.hc-acts{display:flex;gap:8px;position:relative;z-index:1}
+.btn.white{background:#fff;color:#0b6e7f;box-shadow:none!important}.btn.glass{background:rgba(255,255,255,.16);color:#fff;box-shadow:none!important}
+.sec-h{display:flex;align-items:center;justify-content:space-between;margin:16px 2px 8px;font:800 14px "M PLUS Rounded 1c","Noto Sans JP",sans-serif;color:var(--ink)}
+.sec-h a,.sec-h button{font:600 12px "Noto Sans JP";color:var(--pri);background:none;border:0;text-decoration:none}
+.menu{grid-template-columns:repeat(4,1fr);gap:6px;background:var(--card);border-radius:18px;box-shadow:var(--sh);padding:12px 6px;margin-bottom:6px}
+.mitem{background:none;border:0;padding:4px 0;gap:6px;font-size:11px;font-weight:700;color:var(--ink)}
+.mitem .mic{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:var(--tint,var(--soft));color:var(--tc,var(--pri))}
+.mitem .mic svg{width:24px;height:24px}
+.mitem .badge{top:0;left:auto;right:8px}
+.nextres{display:flex;gap:12px;align-items:center}
+.nextres .dt{flex:none;width:58px;height:62px;border-radius:14px;background:color-mix(in srgb,var(--acc) 12%,var(--card));color:var(--acc);display:grid;place-items:center;align-content:center;line-height:1.1;font-weight:800}
+.nextres .dt b{font:800 22px "M PLUS Rounded 1c","Noto Sans JP",sans-serif}.nextres .dt small{font-size:11px}
+.aicard{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-radius:18px;padding:14px;background:linear-gradient(135deg,light-dark(#f1ecff,#2a2242),light-dark(#e7f4ff,#1d2a3a));box-shadow:var(--sh);margin-bottom:12px}
+.aicard .aic{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#7b5cf0,#4b8cf0);display:grid;place-items:center;color:#fff;flex:none}
+.aicard b{display:block;font:800 15px "M PLUS Rounded 1c","Noto Sans JP",sans-serif}.aicard span{font-size:12px;color:var(--mute)}
+/* 管理Web */
+.adm{border:0;box-shadow:var(--sh);border-radius:20px}
+.atop{padding:12px 18px}
+.atop h3{display:flex;align-items:center;gap:10px;font-size:16px;color:var(--ink)}
+.atop h3::before{content:"さ";width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--pri2),var(--pri));color:#fff;display:grid;place-items:center;font:800 15px "M PLUS Rounded 1c","Noto Sans JP",sans-serif}
+.aside{background:light-dark(#f6f9f9,#111d22);padding:12px 10px}
+.aside button{gap:10px;padding:9px 10px;font-weight:600;color:var(--ink)}
+.aside button svg{width:18px;height:18px;flex:none;opacity:.75}
+.aside button.on{background:var(--pri);color:#fff;box-shadow:0 6px 14px -8px var(--pri)}.aside button.on svg{opacity:1}
+.aside button.lock{opacity:.45}
+.acont{padding:22px 26px}
+.acont h3{font-size:22px;margin-bottom:6px}
+.kpi{background:var(--card);border-radius:16px;box-shadow:var(--sh);padding:14px 16px}
+.kpi b{color:var(--pri)}
+table{border-radius:14px;overflow:hidden}
+thead th{background:light-dark(#f4f8f8,#14242b);border-bottom:0;padding:10px 8px}
+tbody tr:hover td{background:light-dark(#fafcfc,#132027)}
+.acont .c{box-shadow:none;border:1px solid var(--line)}
+.pnl{border:0;box-shadow:var(--sh);border-radius:20px}
+.ahead[hidden]{display:none!important}
+.mockbar{background:linear-gradient(90deg,#ef6a4c,#e8603c)}
+.greet .gh,.hc-name,.sec-h{color:inherit}.greet{color:var(--ink)}.sec-h{color:var(--ink)}
+.acont th{white-space:nowrap}.acont td:has(.btn){white-space:nowrap}.acont td .btn+.btn{margin-left:4px}
+.welcome .tests{background:var(--card);border-radius:18px;box-shadow:var(--sh);padding:14px;margin-top:16px}
+.welcome .tests .mute{font-size:12px;margin-bottom:8px;display:block}
+</style>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsbarcode.js"></script>
 <script>
@@ -204,6 +307,7 @@ const TEL={c1:'03-0000-0001',c2:'03-0000-0002',c3:'03-0000-0003'};
 const sc=c=>CL[c].replace('さくら動物病院 ','');
 const ROLES={'受付スタッフ':['today','queue','follow','owners','slots','csv','news','tpl','qr'],'院長・獣医師':['today','queue','follow','survey','owners','slots','schedule','tpl','news','report','csv','qr'],'本部担当':['follow','survey','report','chain','tpl','news','schedule'],'システム管理者':['users','logs']};
 const MENU_ADM=[['today','予約・来院','ADM-03'],['queue','受付・呼び出し','ADM-15'],['follow','予防フォロー','ADM-16'],['survey','アンケート集計','ADM-17'],['owners','飼い主・ペット','ADM-04'],['slots','予約枠・休診日','ADM-05'],['schedule','予防スケジュール','ADM-06'],['tpl','通知テンプレート','ADM-07'],['news','お知らせ配信','ADM-08'],['report','来院率レポート','ADM-09'],['chain','複数院管理','ADM-10'],['csv','カルテCSV取り込み','ADM-11'],['qr','会員登録QR','ADM-12'],['users','利用者・権限','ADM-13'],['logs','操作ログ','ADM-14']];
+const ADM_IC={today:'cal',queue:'ck',follow:'bell',survey:'bars',owners:'fam',slots:'cal',schedule:'book',tpl:'ai',news:'bell',report:'bars',chain:'home',csv:'book',qr:'scan',users:'user',logs:'book'};
 const COLORS=['#e8603c','#0b6e7f','#8a5bd6','#c79a1b'];
 const toast=m=>{document.querySelectorAll('.toast').forEach(x=>x.remove());const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.append(d);setTimeout(()=>d.remove(),3000)};
 const $=id=>document.getElementById(id);
@@ -351,15 +455,15 @@ function checkIncoming(){const o=me();if(!o)return;const mine=L('notes').filter(
 // =====================================================================
 // 飼い主アプリ
 // =====================================================================
-const IC={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',ai:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/>',ck:'<path d="M9 3h6v3H9z"/><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 13l2 2 4-4"/>',idc:'<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="9" cy="12" r="2"/><path d="M14 11h4M14 14h3"/>',tk:'<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M13 8v2M13 12v2M13 16v1"/>',pin:'<path d="M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>',pill:'<rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M10 8l5 7"/>',bars:'<path d="M4 20V12M10 20V6M16 20v-9M22 20H2"/>',fam:'<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20a6 6 0 0 1 12 0M13 20a4.5 4.5 0 0 1 9 0"/>',paw:'<circle cx="8" cy="7.5" r="1.6"/><circle cx="16" cy="7.5" r="1.6"/><circle cx="5" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/><path d="M12 12c-3 0-5 3-5 5 0 1.5 1.5 2 2.5 2s1.5-.5 2.5-.5 1.5.5 2.5.5 2.5-.5 2.5-2c0-2-2-5-5-5z"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
+const IC={user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',book:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/>',ai:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h.01M12 10h.01M15 10h.01"/>',ck:'<path d="M9 3h6v3H9z"/><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 13l2 2 4-4"/>',idc:'<rect x="3" y="6" width="18" height="13" rx="2"/><circle cx="9" cy="12" r="2"/><path d="M14 11h4M14 14h3"/>',tk:'<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M13 8v2M13 12v2M13 16v1"/>',pin:'<path d="M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>',pill:'<rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M10 8l5 7"/>',bars:'<path d="M4 20V12M10 20V6M16 20v-9M22 20H2"/>',fam:'<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20a6 6 0 0 1 12 0M13 20a4.5 4.5 0 0 1 9 0"/>',paw:'<circle cx="8" cy="7.5" r="1.6"/><circle cx="16" cy="7.5" r="1.6"/><circle cx="5" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/><path d="M12 12c-3 0-5 3-5 5 0 1.5 1.5 2 2.5 2s1.5-.5 2.5-.5 1.5.5 2.5.5 2.5-.5 2.5-2c0-2-2-5-5-5z"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'};
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" width="24" height="24">${IC[k]}</svg>`;
 const SCR={welcome:'APP-00 はじめに',signup:'APP-01 会員登録・規約同意',consent:'APP-01 規約の再同意',notif:'APP-02 通知の許可',login:'APP-03 ログイン',home:'APP-04 ホーム',card:'APP-05 診察券',qr:'APP-06 QR読み取り',pets:'APP-07 ペット健康手帳',pet:'APP-08 ペット詳細',reserve:'APP-09 予約',myres:'APP-10 予約一覧',inbox:'APP-11 お知らせ',settings:'APP-12 設定',petAdd:'APP-13 ペット登録',deleted:'APP-14 削除完了',splash:'APP-SP スプラッシュ',diary:'APP-26 体調日記',trim:'APP-27 トリミングカルテ',survey:'APP-28 来院後アンケート',plan:'APP-21 年間予防プラン',meds:'APP-22 おうちのお薬',family:'APP-23 家族共有',crowd:'APP-24 混雑予報',petcard:'APP-25 迷子・災害カード',ai:'APP-15 AI相談',checkin:'APP-16 受付・順番待ち',quest:'APP-17 Web問診票',coupon:'APP-18 クーポン',clinic:'APP-19 病院の情報',cert:'APP-20 予防接種証明書'};
 
-function frame(title,body,{nav=true,id,back,right=true}={}){
+function frame(title,body,{nav=true,id,back,right=true,noHead=false}={}){
   const o=me();const un=o?L('notes').filter(n=>n.owner===o.id&&!n.read).length:0;const a=UI.app;
   const tab=(k,l,ic)=>`<button class="${a===k||(k==='pets'&&['pet','petAdd'].includes(a))||(k==='reserve'&&a==='myres')?'on':''}" data-go="${k}">${svg(ic)}${l}${k==='inbox'&&un?`<span class="badge">${un}</span>`:''}</button>`;
   const p=UI.push;
-  return `<div class="sbar"><span>${hm()}</span><span>${jd(today())}</span></div><div class="ahead">${back?`<button data-go="${back}" aria-label="戻る">‹</button>`:''}<h3 class="rnd">${esc(title)}</h3>${nav&&right?`<button data-go="settings" aria-label="設定">${svg('gear')}</button>`:''}</div><div class="abody" data-scr="${id||a}" id="abody">${body}</div>${nav?`<nav class="anav">${tab('home','ホーム','home')}${tab('pets','健康手帳','book')}${tab('reserve','予約','cal')}${tab('ai','AI相談','ai')}${tab('inbox','お知らせ','bell')}</nav>`:''}
+  return `<div class="sbar"><span>${hm()}</span><span>${jd(today())}</span></div><div class="ahead" ${noHead?'hidden':''}>${back?`<button data-go="${back}" aria-label="戻る">‹</button>`:'<span class="logo">さ</span>'}<h3 class="rnd">${esc(title)}</h3>${nav&&right?`<button data-go="settings" aria-label="設定">${svg('gear')}</button>`:''}</div><div class="abody" data-scr="${id||a}" id="abody">${body}</div>${nav?`<nav class="anav">${tab('home','ホーム','home')}${tab('pets','健康手帳','book')}${tab('reserve','予約','cal')}${tab('ai','AI相談','ai')}${tab('inbox','お知らせ','bell')}</nav>`:''}
   ${p?`<button class="push" data-a="openNote" data-id="${p.id}"><span class="ic">さ</span><span><b>${esc(p.title)}</b><span style="display:block;font-size:13px">${esc(p.body)}</span><small class="mute">今・タップして開く</small></span></button>`:''}${UI.sheet}${UI.osd?osdV():''}`;
 }
 function appView(){
@@ -377,31 +481,34 @@ function appView(){
 const TERMS=`<div class="c" style="max-height:220px;overflow:auto;font-size:13px"><h4>利用規約（第${S.cfg?.termsVer||1}版）</h4><p>本アプリは、さくら動物病院（以下「当院」）が提供する会員アプリです。診察券の表示、ペットの予防記録の確認、予約、お知らせの受信、AIによる案内に利用できます。AIによる案内は一般的な情報であり、診断や治療の判断ではありません。</p><h4>プライバシーポリシー</h4><p>当院は、飼い主様の氏名・連絡先・ペットの情報・予約と予防の記録を、予防の案内と予約の受付のために利用します。他の病院から閲覧されることはありません。AIには氏名・連絡先など個人を特定できる情報を送りません。削除の申請から30日以内に削除します。</p></div>`;
 function splashV(){return `<div class="splash" data-scr="splash"><div class="sp-in"><div class="sp-logo"><span>さ</span><i>${svg('paw')}</i></div><div class="sp-name">さくら動物病院</div><div class="sp-sub">会員アプリ</div></div><div class="sp-foot"><div class="sp-spin"></div><div>ペットの予防と予約を、もっとかんたんに</div></div></div>`}
 function startSplash(){UI.splash=true;UI.push=null;renderApp();clearTimeout(UI.spT);UI.spT=setTimeout(()=>{UI.splash=false;renderApp()},1800)}
-function welcomeV(){return frame('さくら動物病院',`<div style="text-align:center;padding:26px 0 10px"><div class="ava" style="margin:auto;background:var(--pri);width:84px;height:84px;font-size:34px">さ</div><h2 class="rnd" style="margin:14px 0 4px">さくら動物病院アプリ</h2><p class="mute">予防の時期のお知らせ・予約・診察券</p></div>${UI.pendingJoin?`<div class="alert">受付のQRを読み取りました：<b>${CL[UI.pendingJoin]}</b>。会員登録またはログインすると、この病院の診察券が入ります。</div>`:''}<button class="btn acc w" data-a="quickLogin" data-v="demo@example.com">テスト用アカウントでログイン（検証 太郎）</button><div style="height:8px"></div><button class="btn ghost w" data-a="quickLogin" data-v="sakura@example.com">もう1人のアカウントでログイン（仮名 さくら）</button><div style="height:16px"></div><button class="btn w" data-a="auth" data-v="signup">はじめての方（会員登録）</button><div style="height:10px"></div><button class="btn line w" data-a="auth" data-v="login">ログイン</button>`,{nav:false,id:'welcome'})}
+function welcomeV(){return frame('さくら動物病院',`<div style="text-align:center;padding:22px 0 14px"><div style="display:flex;justify-content:center;align-items:flex-end;margin-bottom:8px"><span style="margin-right:-10px;z-index:1">${petAva({id:'w-dog',sp:'犬',name:'犬'},88)}</span><span>${petAva({id:'w-cat5',sp:'猫',name:'猫'},72)}</span></div><h2 class="rnd" style="margin:10px 0 4px;font-size:24px">さくら動物病院</h2><p class="mute" style="margin:0">予防の時期のお知らせ・予約・診察券を、ひとつのアプリで</p></div>${UI.pendingJoin?`<div class="alert">受付のQRを読み取りました：<b>${CL[UI.pendingJoin]}</b>。会員登録またはログインすると、この病院の診察券が入ります。</div>`:''}<div class="welcome"><button class="btn w" data-a="auth" data-v="signup">はじめての方（会員登録）</button><div style="height:10px"></div><button class="btn line w" data-a="auth" data-v="login">ログイン</button><div class="tests"><span class="mute">テスト用アカウント（ワンタップでログイン）</span><div class="row" style="flex-wrap:nowrap"><button class="btn acc sm" style="flex:1;min-height:44px" data-a="quickLogin" data-v="demo@example.com">検証 太郎</button><button class="btn ghost sm" style="flex:1;min-height:44px" data-a="quickLogin" data-v="sakura@example.com">仮名 さくら</button></div></div></div>`,{nav:false,id:'welcome',noHead:true})}
 function signupV(){const e=UI.authErr;return frame('会員登録',`<label class="lbl" for="suN">お名前 *</label><input class="in" id="suN" data-k="suN" value="${esc(fv('suN',suDef().suN))}" autocomplete="name" placeholder="例：模擬 一子"><label class="lbl" for="suE">メールアドレス *</label><input class="in" id="suE" data-k="suE" type="email" value="${esc(fv('suE',suDef().suE))}" autocomplete="email" placeholder="例：tester1@example.com"><label class="lbl" for="suP">パスワード *（8文字以上）</label><input class="in" id="suP" data-k="suP" type="password" value="${esc(fv('suP',suDef().suP))}" autocomplete="new-password"><label class="lbl" for="suP2">パスワード（確認） *</label><input class="in" id="suP2" data-k="suP2" type="password" value="${esc(fv('suP2',suDef().suP2))}" autocomplete="new-password">${TERMS}<label class="row" style="margin:8px 0"><input type="checkbox" data-k="suOK" ${fv('suOK',true)?'checked':''} style="width:22px;height:22px"> 利用規約とプライバシーポリシーに同意します</label>${e?`<div class="alert bad">${e.map(esc).join('<br>')}</div>`:''}<button class="btn w" data-a="signup">登録する</button><p class="mute">検証用です。普段お使いのパスワードは使わないでください。</p>`,{nav:false,id:'signup',back:'welcome'})}
 function loginV(){const e=UI.authErr;return frame('ログイン',`<label class="lbl" for="liE">メールアドレス</label><input class="in" id="liE" data-k="liE" type="email" value="${esc(fv('liE','demo@example.com'))}" autocomplete="email"><label class="lbl" for="liP">パスワード</label><input class="in" id="liP" data-k="liP" type="password" value="${esc(fv('liP','mock1234'))}" autocomplete="current-password">${e?`<div class="alert bad">${e.map(esc).join('<br>')}</div>`:''}<button class="btn w" style="margin-top:12px" data-a="login">ログイン</button><p class="mute">テスト用アカウントはシナリオ操作パネルに一覧があります。</p>`,{nav:false,id:'login',back:'welcome'})}
 function consentV(){return frame('利用規約が改訂されました',`<div class="alert"><b>改訂内容（第${S.cfg.termsVer}版）</b><br>・お知らせの配信目的に「キャンペーンの案内」を追加しました<br>・データの保存期間を明記しました</div>${TERMS}<label class="row" style="margin:8px 0"><input type="checkbox" data-k="reOK" ${fv('reOK')?'checked':''} style="width:22px;height:22px"> 改訂後の内容に同意します</label><button class="btn w" data-a="reconsent">同意して進む</button>`,{nav:false,id:'consent'})}
 function osdV(){return `<div class="osd"><div><p><b>“さくら動物病院”は通知を送信します。よろしいですか？</b><br><span style="font-size:13px">通知方法は、テキスト、サウンド、アイコンバッジが利用できる可能性があります。</span></p><div class="bb"><button data-a="osd" data-v="denied">許可しない</button><button data-a="osd" data-v="granted">許可</button></div></div></div>`}
 function homeV(){
-  const o=me();
-  if(!o.members?.length)return frame('ホーム',`<div class="hero"><h3 class="rnd" style="margin:0 0 6px">病院とつながりましょう</h3><p style="margin:0 0 10px">受付で見せてもらうQRコードを読み取ると、診察券がアプリに入り、予防の記録が届くようになります。</p><button class="btn acc w" data-go="qr">QRコードを読み取る</button></div>${aiCard()}`);
-  const ups=L('recs').filter(r=>petOf(r.pet)?.owner===o.id&&isMember(o.id,r.clinic)).sort((a,b)=>a.next<b.next?-1:1).slice(0,3);
+  const o=me();const first=(o.name||'').split(/\s/)[0];
+  const greet=`<div class="greet"><div><div class="mute">${jd(today())}</div><div class="gh">こんにちは、${esc(first)}さん</div></div></div>`;
+  if(!o.members?.length)return frame('さくら動物病院',`${greet}<div class="heroc"><div class="hc-name" style="position:relative;z-index:1">病院とつながりましょう</div><p style="position:relative;z-index:1;opacity:.9;font-size:14px">受付で見せてもらうQRコードを読み取ると、診察券がアプリに入り、予防の記録が届くようになります。</p><div class="hc-acts"><button class="btn white" style="flex:1" data-go="qr">QRコードを読み取る</button></div></div>${aiCard()}`);
+  const ps=petsOf(o.id);const sel=ps.find(p=>p.id===UI.homePet)||ps[0];
+  const petRow=`<div class="petrow">${ps.map(p=>`<button class="pchip ${p===sel?'on':''}" data-a="homePet" data-v="${p.id}">${petAva(p,48)}<span>${esc(p.name)}</span></button>`).join('')}<button class="pchip" data-go="petAdd"><span class="plus">＋</span><span>追加</span></button></div>`;
+  let hero='';
+  if(sel){const nx=L('recs').filter(r=>r.pet===sel.id&&isMember(o.id,r.clinic)).sort((a,b)=>a.next<b.next?-1:1)[0];const d=nx?diff(today(),nx.next):null;
+    hero=`<div class="heroc"><div class="hc-top">${petAva(sel,56)}<div><div class="hc-name">${esc(sel.name)}</div><div class="hc-sub">${esc(sel.sp)}・${esc(sel.breed)}・${age(sel.birth)}</div></div></div>${nx?`<div class="hc-mid"><div class="hc-next"><small>次の予防</small><b>${esc(nx.type)}</b><small>予定日 ${jd(nx.next)}</small></div><div class="hc-count">${d<0?'<b style="font-size:30px">期限切れ</b>':d===0?'<b>今日</b>':`<b>${d}</b><span>日後</span>`}</div></div><div class="hc-acts"><button class="btn white" style="flex:1" data-a="heroBook" data-id="${sel.id}" data-v="${esc(nx.type)}">予約する</button><button class="btn glass" style="flex:1" data-a="pet" data-id="${sel.id}">健康手帳</button></div>`:`<div class="hc-mid"><div class="hc-next"><small>予防の記録</small><b>まだありません</b></div></div><div class="hc-acts"><button class="btn glass" style="flex:1" data-a="pet" data-id="${sel.id}">健康手帳を見る</button></div>`}</div>`}
   const nr=L('res').filter(r=>r.owner===o.id&&r.status==='予約'&&r.date>=today()).sort((a,b)=>(a.date+a.time)<(b.date+b.time)?-1:1)[0];
-  const ps=petsOf(o.id);
-  return frame('ホーム',`${homeCards()}${homeMenu()}${nr?`<div class="c" style="border-color:var(--acc)"><span class="pill acc">次の予約</span><h4 style="margin-top:6px">${jd(nr.date)} ${nr.time}　${esc(nr.menu)}${nr.detail?'（'+esc(nr.detail)+'）':''}</h4><div class="mute">${CL[nr.clinic]}・${esc(petOf(nr.pet)?.name||'')}</div><div class="row" style="margin-top:8px"><button class="btn sm ghost" data-a="ics" data-id="${nr.id}">カレンダーに追加</button><button class="btn sm line" data-go="myres">予約の確認・変更</button></div></div>`:''}
-  <div class="c"><h4>予防の予定</h4>${ups.map(r=>{const p=petOf(r.pet),d=diff(today(),r.next);return `<div class="li"><div class="ava" style="background:${COLORS[ps.indexOf(p)%4]};width:40px;height:40px;font-size:15px">${esc(p.name[0])}</div><div class="t"><b>${esc(p.name)}・${esc(r.type)}</b><span class="mute">${jd(r.next)}</span></div><div class="due">${d<0?'超過':d===0?'今日':'あと'+d+'日'}</div></div>`}).join('')||'<div class="mute">予定はまだありません（病院で予防を受けると自動で入ります）</div>'}<button class="btn ghost w" data-go="reserve" style="margin-top:8px">予約する</button></div>
-  ${aiCard()}`);
+  const nrHtml=nr?`<div class="sec-h"><span>次の予約</span><button data-go="myres">すべて見る</button></div><div class="c nextres"><div class="dt"><small>${pd(nr.date).getMonth()+1}月</small><b>${pd(nr.date).getDate()}</b><small>${WD[pd(nr.date).getDay()]}曜</small></div><div style="flex:1"><b style="font-size:16px">${nr.time}　${esc(nr.menu)}</b><div class="mute">${esc(petOf(nr.pet)?.name||'')}${nr.detail?'・'+esc(nr.detail):''}<br>${CL[nr.clinic]}</div></div><button class="btn sm ghost" data-a="ics" data-id="${nr.id}" aria-label="カレンダーに追加">${svg('cal')}</button></div>`:'';
+  return frame('さくら動物病院',`${greet}${petRow}${hero}${homeCards()}${nrHtml}${homeMenu()}<div class="sec-h"><span>AI相談</span></div>${aiCard()}`);
 }
-const aiCard=()=>`<button class="c" style="width:100%;text-align:left;background:var(--ai);border-color:transparent" data-go="ai"><span class="pill ai">AI相談</span><h4 style="margin:6px 0 2px">予約や予防のこと、AIに聞けます</h4><span class="mute">「来週の土曜に予防の予約を取りたい」など。診断や薬の判断はしません。</span></button>`;
+const aiCard=()=>`<button class="aicard" data-go="ai"><span class="aic">${svg('ai')}</span><span style="flex:1"><b>予約や予防のこと、AIに聞けます</b><span>「来週の土曜に予防の予約を取りたい」など。診断や薬の判断はしません。</span></span><span style="color:var(--mute);font-size:20px">›</span></button>`;
 function cardV(){const o=me();return frame('診察券',(o.members||[]).map(m=>`<div class="card-id"><div style="font-size:13px;opacity:.85">${CL[m.clinic]}　会員証</div><div style="margin:10px 0 2px;font-size:13px;opacity:.85">診察券番号</div><div class="no">${esc(m.no)}</div><div style="font-size:14px">${esc(o.name)} 様</div><div class="bc"><svg data-bc="${esc(m.no.replace(/\D/g,''))}"></svg></div><div style="font-size:12px;opacity:.85;margin-top:6px">受付でこの画面を見せてください（バーコードは読み取り可能です）</div></div>`).join('')||'<div class="empty">診察券はまだありません<br><br><button class="btn" data-go="qr">QRを読み取る</button></div>',{id:'card',back:'home'})}
 function qrV(){const o=me();return frame('QRコードを読み取る',`<p style="margin-top:0">受付で提示されたQRコードを読み取ります。</p><div class="qrbox ${UI.scanning?'on':''}">${UI.scanning?'<span>読み取り中…</span>':`<span class="mute">カメラ</span>`}</div>${UI.scanning?'':`<button class="btn acc w" data-a="scan">カメラを起動して読み取る</button><div class="row" style="margin-top:6px"><span class="mute">（モック）読み取るQR：</span><select class="in" style="flex:1;min-height:34px;font-size:13px" data-k="scanC">${Object.keys(CL).map(k=>`<option value="${k}" ${fv('scanC','c1')===k?'selected':''}>${CL[k]}</option>`).join('')}</select></div>`}<p class="mute">スマホの標準カメラでQRを読み取っても、このアプリが開いて登録できます。</p><div id="qrMsg"></div>
   <div class="c"><h4>病院コードで登録</h4><p class="mute" style="margin-top:0">QRが読めないときは、受付で伝えられた病院コードを入力してください。</p><div class="row"><input class="in" style="flex:1" data-k="clCode" value="${esc(fv('clCode'))}" placeholder="例：SKR-1001" autocapitalize="characters"><button class="btn" data-a="codeJoin">登録</button></div></div>
   ${o.members?.length?`<div class="c"><h4>登録済みの病院</h4>${o.members.map(m=>`<div class="li"><div class="t"><b>${CL[m.clinic]}</b><span class="mute">診察券 ${esc(m.no)}</span></div></div>`).join('')}</div>`:''}`,{id:'qr',back:'home'})}
 const age=b=>{const y=diff(b,today())/365.25;return y>=1?`${Math.floor(y)}歳`:`${Math.max(0,Math.floor(y*12))}か月`};
-function petsV(){const ps=petsOf(me().id);return frame('ペット健康手帳',`${ps.map((p,i)=>{const rs=L('recs').filter(r=>r.pet===p.id).sort((a,b)=>a.next<b.next?-1:1);const nx=rs[0];return `<button class="c pet" style="width:100%;text-align:left" data-a="pet" data-id="${p.id}"><div class="ava" style="background:${COLORS[i%4]}">${esc(p.name[0])}</div><div style="flex:1"><b style="font-size:16px">${esc(p.name)}</b><div class="mute">${esc(p.sp)}・${esc(p.breed)}・${age(p.birth)}</div>${nx?`<div style="font-size:13px;margin-top:2px">次回 ${esc(nx.type)} <b>${jd(nx.next)}</b></div>`:''}</div><span style="font-size:22px;color:var(--mute)">›</span></button>`}).join('')||'<div class="empty">ペットが登録されていません</div>'}<button class="btn ghost w" data-go="petAdd">＋ ペットを追加</button>`)}
+function petsV(){const ps=petsOf(me().id);return frame('ペット健康手帳',`${ps.map((p,i)=>{const rs=L('recs').filter(r=>r.pet===p.id).sort((a,b)=>a.next<b.next?-1:1);const nx=rs[0];return `<button class="c pet" style="width:100%;text-align:left" data-a="pet" data-id="${p.id}">${petAva(p,52)}<div style="flex:1"><b style="font-size:16px">${esc(p.name)}</b><div class="mute">${esc(p.sp)}・${esc(p.breed)}・${age(p.birth)}</div>${nx?`<div style="font-size:13px;margin-top:2px">次回 ${esc(nx.type)} <b>${jd(nx.next)}</b></div>`:''}</div><span style="font-size:22px;color:var(--mute)">›</span></button>`}).join('')||'<div class="empty">ペットが登録されていません</div>'}<button class="btn ghost w" data-go="petAdd">＋ ペットを追加</button>`)}
 function petV(){const p=petOf(UI.petSel);if(!p)return petsV();const ps=petsOf(p.owner);
   const rs=L('recs').filter(r=>r.pet===p.id).sort((a,b)=>a.next<b.next?-1:1);const vis=L('res').filter(r=>r.pet===p.id&&r.status==='来院').sort((a,b)=>a.date<b.date?1:-1);
-  return frame(p.name,`<div class="c pet"><div class="ava" style="background:${COLORS[ps.indexOf(p)%4]}">${esc(p.name[0])}</div><div><b style="font-size:17px">${esc(p.name)}</b><div class="mute">${esc(p.sp)}・${esc(p.breed)}<br>${p.birth.replace(/-/g,'/')}生（${age(p.birth)}）</div></div></div>
+  return frame(p.name,`<div class="c pet">${petAva(p,52)}<div><b style="font-size:17px">${esc(p.name)}</b><div class="mute">${esc(p.sp)}・${esc(p.breed)}<br>${p.birth.replace(/-/g,'/')}生（${age(p.birth)}）</div></div></div>
   <div class="c"><h4>ワクチン・予防薬</h4>${rs.map(r=>`<div class="li"><div class="t"><b>${esc(r.type)}</b><span class="mute">前回 ${r.date.replace(/-/g,'/')}・${sc(r.clinic)}</span></div><div style="text-align:right"><span class="mute">次回予定</span><div style="font-weight:800;color:${r.next<today()?'var(--bad)':'var(--acc)'}">${jd(r.next)}</div></div></div>`).join('')||'<div class="mute">記録はまだありません（病院で実施すると自動で入ります）</div>'}</div>
   ${weightBlock(p)}<div class="c"><h4>来院の履歴</h4>${vis.map(v=>`<div class="li"><div class="t"><b>${jd(v.date)} ${esc(v.menu)}</b><span class="mute">${esc(v.detail||'')} ${CL[v.clinic]}</span></div></div>`).join('')||'<div class="mute">アプリ導入後の来院がここに並びます</div>'}</div>`,{id:'pet',back:'pets'})}
 function petAddV(){const e=UI.petErr;return frame('ペットを追加',`<label class="lbl" for="paN">名前 *</label><input class="in" id="paN" data-k="paN" value="${esc(fv('paN'))}" maxlength="20"><label class="lbl">動物種 *</label><div class="seg">${Object.keys(S.cfg.cyc).map(s=>`<button class="${fv('paS','犬')===s?'on':''}" data-a="form" data-k="paS" data-v="${s}">${s}</button>`).join('')}</div><label class="lbl" for="paB">品種</label><input class="in" id="paB" data-k="paB" value="${esc(fv('paB'))}" maxlength="30"><label class="lbl" for="paD">生年月日 *</label><input class="in" id="paD" data-k="paD" value="${esc(fv('paD'))}" type="date" max="${today()}">${e?`<div class="alert bad">${e.map(esc).join('<br>')}</div>`:''}<button class="btn w" style="margin-top:12px" data-a="petAdd">登録する</button>`,{id:'petAdd',back:'pets'})}
@@ -523,9 +630,13 @@ function callNext(cl){
   notify(nx.owner,{title:'順番になりました',body:`受付番号 ${nx.no} 番の方、診察室へお入りください。`,kind:'お知らせ'});
   const soon=w[1];if(soon)notify(soon.owner,{title:'まもなく順番です',body:`受付番号 ${soon.no} 番の方、次にお呼びします。院内でお待ちください。`,kind:'お知らせ'});
 }
-function homeMenu(){const ck=myCk();const cps=myCoupons().filter(c=>!c.used&&c.until>=today()).length;
-  const it=(go,ic,l,badge)=>`<button class="mitem" data-go="${go}">${badge?`<span class="badge">${esc(badge)}</span>`:''}<span class="mic">${ic}</span>${l}</button>`;
-  return `<div class="menu">${it('checkin',svg('ck'),ck?`受付 ${ck.no}番`:'受付する',ck?(ck.status==='診察中'?'!':String(aheadOf(ck))):'')}${it('card',svg('idc'),'診察券')}${it('coupon',svg('tk'),'クーポン',cps?String(cps):'')}${it('myres',svg('cal'),'予約一覧')}${it('clinic',svg('pin'),'病院の情報')}${it('diary',svg('book'),'体調日記')}${it('plan',svg('cal'),'予防プラン')}${it('meds',svg('pill'),'おうちのお薬',myMeds().filter(m=>medDue(m)<=today()).length?String(myMeds().filter(m=>medDue(m)<=today()).length):'')}${it('crowd',svg('bars'),'混雑予報')}${it('family',svg('fam'),'家族共有')}${it('petcard',svg('idc'),'迷子カード')}${it('qr',svg('scan'),'病院を追加')}</div>`}
+function homeMenu(){const ck=myCk();const cps=myCoupons().filter(c=>!c.used&&c.until>=today()).length;const md=myMeds().filter(m=>medDue(m)<=today()).length;
+  const T={teal:['#e3f2f4','#0b6e7f'],coral:['#fdeae4','#e0573a'],amber:['#fdf1dc','#c07d12'],green:['#e2f4ea','#1d7f4e'],violet:['#efeafd','#6a4fd0'],blue:['#e4effd','#2c6fd1'],pink:['#fde8f0','#c43d78'],gray:['#eef1f3','#55656b']};
+  const it=(go,ic,l,tint,badge)=>`<button class="mitem" data-go="${go}" style="--tint:light-dark(${T[tint][0]},color-mix(in srgb,${T[tint][1]} 25%,#16232a));--tc:${T[tint][1]}">${badge?`<span class="badge">${esc(badge)}</span>`:''}<span class="mic">${svg(ic)}</span>${l}</button>`;
+  const grp=(t,items)=>`<div class="sec-h"><span>${t}</span></div><div class="menu">${items}</div>`;
+  return grp('よく使う',it('checkin','ck',ck?`受付 ${ck.no}番`:'受付する','coral',ck?(ck.status==='診察中'?'!':String(aheadOf(ck))):'')+it('card','idc','診察券','teal')+it('myres','cal','予約一覧','blue')+it('coupon','tk','クーポン','pink',cps?String(cps):''))
+   +grp('健康管理',it('diary','book','体調日記','green')+it('plan','cal','予防プラン','teal')+it('meds','pill','おうちのお薬','amber',md?String(md):'')+it('petcard','idc','迷子カード','coral'))
+   +grp('その他',it('crowd','bars','混雑予報','violet')+it('clinic','pin','病院の情報','blue')+it('family','fam','家族共有','pink')+it('qr','scan','病院を追加','gray'))}
 function checkinV(){const o=me();const c=myCk();const cl=o.members?.[0]?.clinic;
   if(c)return frame('受付・順番待ち',`<div class="ticket ${c.status==='診察中'?'now':''}"><div class="mute2">${CL[c.clinic]}</div><div class="mute2">受付番号</div><div class="tno">${c.no}</div>${c.status==='診察中'?'<b style="font-size:16px">順番になりました。診察室へお入りください</b>':`<b style="font-size:22px">${aheadOf(c)===0?'次にお呼びします':'あと '+aheadOf(c)+' 人'}</b><div class="mute2">待ち時間の目安 約${waitMin(c)}分</div>`}<div class="mute2">${esc(petOf(c.pet)?.name||'')}・${esc(c.menu)}</div></div><div class="alert">順番が近づいたら通知でお知らせします。院外（駐車場など）でお待ちいただいても大丈夫です。</div>${c.status==='待ち'?'<button class="btn bad w" data-a="ckCancel">受付を取り消す</button>':''}`,{id:'checkin',back:'home'});
   if(!cl)return frame('受付・順番待ち','<div class="empty">病院の会員登録をすると受付できます</div>',{id:'checkin',back:'home'});
@@ -570,11 +681,11 @@ function bulkBook(n,prefer='10:00'){const o=me();const done=[];
   return done}
 function planV(){const items=planItems();const pend=items.filter(x=>!x.booked&&x.date<=add(today(),120)).slice(0,3);const ps=petsOf(me().id);const by={};items.forEach(it=>(by[it.date.slice(0,7)]=by[it.date.slice(0,7)]||[]).push(it));
   return frame('年間予防プラン',`<div class="hero"><h3 class="rnd" style="margin:0 0 4px">この1年の予防は ${items.length} 回</h3><div class="mute">うち予約済み ${items.filter(x=>x.booked).length} 回。次の${pend.length}回分を、予定日に近い空き枠でまとめて予約できます。</div>${pend.length?`<button class="btn acc w" style="margin-top:10px" data-a="bulkAsk" data-v="${pend.length}">次の${pend.length}回分をまとめて予約</button>`:'<b style="color:var(--ok)">近い予定はすべて予約済みです</b>'}</div>
-  ${Object.entries(by).map(([m,l])=>`<h4 style="margin:10px 0 6px;color:var(--pri)">${+m.slice(0,4)}年${+m.slice(5)}月</h4>${l.map(it=>{const p=petOf(it.pet);return `<div class="li" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px"><div class="ava" style="background:${COLORS[ps.indexOf(p)%4]};width:34px;height:34px;font-size:14px">${esc(p.name[0])}</div><div class="t"><b>${esc(p.name)}・${esc(it.type)}</b><span class="mute">目安 ${jd(it.date)}</span></div><span class="pill ${it.booked?'ok':'warn'}">${it.booked?'予約済み':'未予約'}</span></div>`}).join('')}`).join('')||'<div class="empty">予防の記録がまだありません</div>'}`,{id:'plan',back:'home'})}
+  ${Object.entries(by).map(([m,l])=>`<h4 style="margin:10px 0 6px;color:var(--pri)">${+m.slice(0,4)}年${+m.slice(5)}月</h4>${l.map(it=>{const p=petOf(it.pet);return `<div class="li" style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:6px">${petAva(p,34)}<div class="t"><b>${esc(p.name)}・${esc(it.type)}</b><span class="mute">目安 ${jd(it.date)}</span></div><span class="pill ${it.booked?'ok':'warn'}">${it.booked?'予約済み':'未予約'}</span></div>`}).join('')}`).join('')||'<div class="empty">予防の記録がまだありません</div>'}`,{id:'plan',back:'home'})}
 const myMeds=()=>{const o=me();return o?L('meds').filter(m=>petOf(m.pet)?.owner===o.id):[]};
 const medDue=m=>add(m.last,m.every);
 function medsV(){const ms=myMeds();const ps=petsOf(me().id);
-  return frame('おうちのお薬',`<p class="mute" style="margin-top:0">病院で処方された予防薬を、飲ませる日にお知らせします。飲ませたら記録してください。</p>${ms.map(m=>{const p=petOf(m.pet);const due=medDue(m);const d=diff(today(),due);const hot=d<=0;return `<div class="c" style="${hot?'border-color:var(--acc)':''}"><div class="row"><div class="ava" style="background:${COLORS[ps.indexOf(p)%4]};width:34px;height:34px;font-size:14px">${esc(p.name[0])}</div><b style="flex:1">${esc(p.name)}・${esc(m.name)}</b></div><div class="row" style="margin-top:8px;align-items:flex-end"><div style="flex:1"><span class="mute">次に飲ませる日</span><div style="font:800 20px 'M PLUS Rounded 1c';color:${hot?'var(--acc)':'var(--pri)'}">${jd(due)}</div><span class="mute" style="${d<0?'color:var(--bad)':''}">${d<0?(-d)+'日すぎています':d===0?'今日です':'あと'+d+'日'}</span></div><div style="text-align:right"><span class="mute">残り</span><div style="font-weight:800;font-size:18px;${m.stock<=1?'color:var(--bad)':''}">${m.stock}回分</div></div></div><div class="mute" style="font-size:12px">前回 ${jd(m.last)}・${m.every}日ごと</div><div class="row" style="margin-top:10px"><button class="btn sm" data-a="giveMed" data-id="${m.id}" ${m.stock?'':'disabled'}>今日飲ませた</button>${m.stock<=1?`<button class="btn sm line" data-a="medRes" data-id="${m.id}">処方の予約をする</button>`:''}</div></div>`}).join('')||'<div class="empty">登録されたお薬はありません（処方時に病院が登録します）</div>'}`,{id:'meds',back:'home'})}
+  return frame('おうちのお薬',`<p class="mute" style="margin-top:0">病院で処方された予防薬を、飲ませる日にお知らせします。飲ませたら記録してください。</p>${ms.map(m=>{const p=petOf(m.pet);const due=medDue(m);const d=diff(today(),due);const hot=d<=0;return `<div class="c" style="${hot?'border-color:var(--acc)':''}"><div class="row">${petAva(p,34)}<b style="flex:1">${esc(p.name)}・${esc(m.name)}</b></div><div class="row" style="margin-top:8px;align-items:flex-end"><div style="flex:1"><span class="mute">次に飲ませる日</span><div style="font:800 20px 'M PLUS Rounded 1c','Noto Sans JP',sans-serif;color:${hot?'var(--acc)':'var(--pri)'}">${jd(due)}</div><span class="mute" style="${d<0?'color:var(--bad)':''}">${d<0?(-d)+'日すぎています':d===0?'今日です':'あと'+d+'日'}</span></div><div style="text-align:right"><span class="mute">残り</span><div style="font-weight:800;font-size:18px;${m.stock<=1?'color:var(--bad)':''}">${m.stock}回分</div></div></div><div class="mute" style="font-size:12px">前回 ${jd(m.last)}・${m.every}日ごと</div><div class="row" style="margin-top:10px"><button class="btn sm" data-a="giveMed" data-id="${m.id}" ${m.stock?'':'disabled'}>今日飲ませた</button>${m.stock<=1?`<button class="btn sm line" data-a="medRes" data-id="${m.id}">処方の予約をする</button>`:''}</div></div>`}).join('')||'<div class="empty">登録されたお薬はありません（処方時に病院が登録します）</div>'}`,{id:'meds',back:'home'})}
 function familyV(){const o=me();const fam=o.family||[];
   return frame('家族共有',`<p class="mute" style="margin-top:0">家族を招待すると、予防のお知らせや予約の確認が家族にも届きます。誰が病院に連れて行っても、診察券と健康手帳を見られます。</p><div class="c"><h4>共有している家族</h4>${fam.map((f,i)=>`<div class="li"><div class="ava" style="background:#8a5bd6;width:36px;height:36px;font-size:14px">${esc(f.name[0])}</div><div class="t"><b>${esc(f.name)}</b><span class="mute">${esc(f.email)}・${f.joined?'参加中':'招待中（参加待ち）'}</span></div><label class="row mute" style="gap:4px;font-size:12px"><input type="checkbox" data-a2="famNotify" data-i="${i}" ${f.notify?'checked':''}>通知</label><button class="btn sm line" data-a="famDel" data-id="${i}">削除</button></div>`).join('')||'<div class="mute">まだいません</div>'}</div>
   <div class="c"><h4>家族を招待</h4><label class="lbl">名前</label><input class="in" data-k="fN" value="${esc(fv('fN','検証 次郎（息子）'))}"><label class="lbl">メールアドレス</label><input class="in" type="email" data-k="fE" value="${esc(fv('fE','jiro.family@example.com'))}"><button class="btn w" style="margin-top:10px" data-a="famAdd">招待メールを送る</button></div>`,{id:'family',back:'settings'})}
@@ -585,7 +696,7 @@ function crowdV(){const o=me();const cl=o.members?.[0]?.clinic||'c1';const off=+
   return frame('混雑予報',`<div class="mute">${CL[cl]}</div><div class="days" style="margin:8px 0">${Array.from({length:7},(_,i)=>`<button class="${i===off?'sel':''}" data-a="crowdDay" data-v="${i}" style="width:64px">${i===0?'<b>今日</b>':jd(add(today(),i)).replace('(','<br>(')}</button>`).join('')}</div>${closed?'<div class="alert">この日は休診日です</div>':`<div class="alert ok">おすすめの時間：<b>${best.join('、')}</b>ごろ（比較的空いています）</div>${vs.map(([t,v])=>`<div class="row" style="gap:8px;margin:5px 0;flex-wrap:nowrap"><b style="width:48px">${t}</b><div style="flex:1;height:18px;background:var(--bg);border-radius:6px;overflow:hidden"><div style="height:100%;width:${Math.round(v*100)}%;background:${v>=.75?'var(--acc)':v>=.5?'#e8a13c':'var(--ok)'};border-radius:6px"></div></div><span style="width:44px;font-size:12px">${crowdLabel(v)}</span></div>`).join('')}<p class="mute" style="font-size:12px">過去の来院傾向と現在の予約状況から予測しています（モックでは模擬の傾向を使用）。</p>${off?`<button class="btn ghost w" data-a="crowdGo" data-v="${d}|${best[0]}|${cl}">${jd(d)} ${best[0]} で予約画面へ</button>`:'<button class="btn ghost w" data-go="checkin">今日は「受付する」から順番を取れます</button>'}`}`,{id:'crowd',back:'home'})}
 function petCardV(){const o=me();const p=petOf(UI.petSel)||petsOf(o.id)[0];if(!p)return frame('迷子・災害カード','<div class="empty">ペットが登録されていません</div>',{id:'petcard',back:'home'});UI.petSel=p.id;
   const vac=L('recs').filter(r=>r.pet===p.id&&r.type.includes('ワクチン'));const phone=o.phone?o.phone.slice(0,4)+'****'+o.phone.slice(8):'090-****-****';const ed=UI.cardEdit;
-  return frame('迷子・災害カード',`<div class="c" style="border:3px solid var(--acc);background:#fff;color:#111"><div class="row"><span class="pill acc">この子を見つけた方へ</span><span class="sp"></span><b>${esc(p.sp)}</b></div><div class="row" style="margin-top:12px;align-items:flex-start;flex-wrap:nowrap"><div class="ava" style="background:${COLORS[petsOf(o.id).indexOf(p)%4]};width:72px;height:72px;font-size:28px">${esc(p.name[0])}</div><div style="flex:1"><div style="font:800 24px 'M PLUS Rounded 1c'">${esc(p.name)}</div><div>${esc(p.breed)}・${age(p.birth)}</div><div style="font-size:13px;margin-top:4px">特徴：${esc(p.features||'未登録')}<br>マイクロチップ：${esc(p.chip||'未登録')}</div></div></div><hr style="border:0;border-top:1px solid #ddd;margin:14px 0"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div style="flex:1;font-size:13px;line-height:1.7"><span style="color:#666;font-size:12px">飼い主への連絡</span><br><b>${esc(o.name)} 様</b><br>電話 ${esc(phone)}（QRから連絡できます）<br><span style="color:#666;font-size:12px">かかりつけ</span><br>${CL[o.members?.[0]?.clinic||'c1']}<br><span style="color:#666;font-size:12px">ワクチン</span><br>${vac.map(r=>`${esc(r.type)} ${r.next>=today()?'有効':'期限切れ'}`).join('<br>')||'記録なし'}</div><div style="text-align:center"><div style="width:96px;height:96px;background:#fff">${qrSvg(APP_URL+'#lost-'+p.id)}</div><span style="font-size:11px;color:#666">迷子札QR</span></div></div></div>
+  return frame('迷子・災害カード',`<div class="c" style="border:3px solid var(--acc);background:#fff;color:#111"><div class="row"><span class="pill acc">この子を見つけた方へ</span><span class="sp"></span><b>${esc(p.sp)}</b></div><div class="row" style="margin-top:12px;align-items:flex-start;flex-wrap:nowrap">${petAva(p,72)}<div style="flex:1"><div style="font:800 24px 'M PLUS Rounded 1c','Noto Sans JP',sans-serif">${esc(p.name)}</div><div>${esc(p.breed)}・${age(p.birth)}</div><div style="font-size:13px;margin-top:4px">特徴：${esc(p.features||'未登録')}<br>マイクロチップ：${esc(p.chip||'未登録')}</div></div></div><hr style="border:0;border-top:1px solid #ddd;margin:14px 0"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><div style="flex:1;font-size:13px;line-height:1.7"><span style="color:#666;font-size:12px">飼い主への連絡</span><br><b>${esc(o.name)} 様</b><br>電話 ${esc(phone)}（QRから連絡できます）<br><span style="color:#666;font-size:12px">かかりつけ</span><br>${CL[o.members?.[0]?.clinic||'c1']}<br><span style="color:#666;font-size:12px">ワクチン</span><br>${vac.map(r=>`${esc(r.type)} ${r.next>=today()?'有効':'期限切れ'}`).join('<br>')||'記録なし'}</div><div style="text-align:center"><div style="width:96px;height:96px;background:#fff">${qrSvg(APP_URL+'#lost-'+p.id)}</div><span style="font-size:11px;color:#666">迷子札QR</span></div></div></div>
   <div class="alert">首輪の迷子札にQRを付けておくと、見つけた人がスマホで読み取ってすぐ連絡できます（電話番号は直接表示しません）。災害時の同行避難では、避難所でこの画面を見せてください。</div>
   ${ed?`<div class="c"><label class="lbl">毛色・特徴</label><input class="in" data-k="pcF" maxlength="60" value="${esc(fv('pcF',p.features||''))}"><label class="lbl">マイクロチップ番号（15桁）</label><input class="in" data-k="pcC" maxlength="15" inputmode="numeric" value="${esc(fv('pcC',p.chip||''))}"><button class="btn w" style="margin-top:10px" data-a="pcSave" data-id="${p.id}">保存</button></div>`:`<button class="btn line w" data-a="pcEdit">特徴・マイクロチップ番号を編集</button>`}<div style="height:8px"></div><button class="btn ghost w" data-a="fakeOpen" data-v="迷子札用のQR画像を保存しました">迷子札用のQRを保存</button>`,{id:'petcard',back:'pet'})}
 function followTargets(scopeCl){const out=[];for(const r of L('recs')){const p=petOf(r.pet);const o=p&&S.owners[p.owner];if(!p||!o||o.deleted)continue;if(scopeCl&&!scopeCl.includes(r.clinic))continue;const d=diff(today(),r.next);if(d>7)continue;
@@ -623,6 +734,14 @@ function aSurvey(){const cs=scope();const all=L('surveys').filter(x=>cs.includes
   const tags={};ans.forEach(x=>(x.tags||'').split('、').filter(Boolean).forEach(t=>tags[t]=(tags[t]||0)+1));
   return `<p class="mute">来院登録のあと、アプリ会員に満足度アンケート（0〜10点）が自動で届きます。NPS＝推奨者（9〜10点）の割合−批判者（0〜6点）の割合。過去の回答（模擬）15件にこのモックでの回答を加えています。</p><div class="kpis"><div class="kpi"><span class="mute">NPS</span><b>${nps>0?'+':''}${nps}</b></div><div class="kpi"><span class="mute">平均点</span><b>${(sc.reduce((a,b)=>a+b,0)/sc.length).toFixed(1)}</b></div><div class="kpi"><span class="mute">回答率（モック内）</span><b>${all.length?Math.round(ans.length/all.length*100):0}%</b><span class="mute">${ans.length}/${all.length}件</span></div></div><h4>点数の分布</h4><div style="display:flex;align-items:flex-end;gap:4px;height:110px">${dist.map((n,i)=>`<div style="flex:1;text-align:center;font-size:11px"><div style="height:${Math.round(n/mx*80)}px;background:${i>=9?'var(--ok)':i<=6?'var(--bad)':'#e8a13c'};border-radius:4px 4px 0 0"></div>${i}</div>`).join('')}</div><h4>よかった点</h4>${Object.entries(tags).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<span class="pill" style="margin:2px">${esc(t)} ${n}</span>`).join('')||'<span class="mute">まだありません</span>'}<h4>ご意見</h4><table class="stack"><thead><tr><th>日付</th><th>点数</th><th>コメント</th></tr></thead><tbody>${ans.filter(x=>x.comment).sort((a,b)=>b.ts-a.ts).map(x=>`<tr><td>${jd(x.date)}</td><td class="n">${x.score}</td><td>${esc(x.comment)}</td></tr>`).join('')||'<tr><td colspan="3" class="mute">まだありません</td></tr>'}</tbody></table>`}
 
+// ---------- デザイン：ペットのイラスト ----------
+const PAL=[['#F2C48D','#D9955A',0],['#EFE6DA','#B8875F',0],['#D9A066','#8C5A32',0],['#C9CED6','#7D8794',0],['#F6E7CB','#D8B07A',0],['#46403E','#26211F',1]];
+function petAva(p,size=48){if(!p)return '';let h=0;for(const c of String(p.id))h=(h*31+c.charCodeAt(0))>>>0;const [fur,ear,dark]=PAL[h%PAL.length];const eye=dark?'#fff':'#2B2522';const cat=p.sp==='猫';
+  const bg=cat?'light-dark(#FFE9E2,#3a2622)':'light-dark(#E3F2F4,#173039)';
+  const face=cat?`<path d="M13 24 L17 7 L28 17Z M51 24 L47 7 L36 17Z" fill="${ear}"/><path d="M16.5 20 L18 11 L24 17Z M47.5 20 L46 11 L40 17Z" fill="#f3b3a6" opacity=".7"/><circle cx="32" cy="35" r="20" fill="${fur}"/><path d="M18 38h-9M18 42l-8 2.5M46 38h9M46 42l8 2.5" stroke="${dark?'#999':'#8a7b70'}" stroke-width="1.1" stroke-linecap="round"/>`
+    :`<ellipse cx="13.5" cy="31" rx="7.5" ry="13.5" fill="${ear}" transform="rotate(16 13.5 31)"/><ellipse cx="50.5" cy="31" rx="7.5" ry="13.5" fill="${ear}" transform="rotate(-16 50.5 31)"/><circle cx="32" cy="34" r="20" fill="${fur}"/><ellipse cx="32" cy="42" rx="9.5" ry="7.5" fill="${dark?'#6a6462':'#fff'}" opacity=".6"/>`;
+  return `<svg class="pava" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="${esc(p.name)}"><circle cx="32" cy="32" r="32" style="fill:${bg}"/>${face}<circle cx="25" cy="32" r="2.7" fill="${eye}"/><circle cx="39" cy="32" r="2.7" fill="${eye}"/><circle cx="25.9" cy="31.1" r=".8" fill="${dark?'#46403E':'#fff'}"/><circle cx="39.9" cy="31.1" r=".8" fill="${dark?'#46403E':'#fff'}"/><path d="M29.3 38.6h5.4l-2.7 3.1z" fill="${dark?'#f2a0a0':'#3b2f2a'}"/><path d="M32 41.7v1.8M32 43.5c-1.5 1.5-3.6 1.5-4.7.2M32 43.5c1.5 1.5 3.6 1.5 4.7.2" stroke="${eye}" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>`}
+
 // =====================================================================
 // 管理Web
 // =====================================================================
@@ -641,7 +760,7 @@ function admView(){
   const [,title,sid]=MENU_ADM.find(m=>m[0]===cur)||MENU_ADM[0];
   const body=ok?({survey:aSurvey,follow:aFollow,queue:aQueue,today:aToday,owners:aOwners,slots:aSlots,schedule:aSched,tpl:aTpl,news:aNews,report:aReport,chain:aChain,csv:aCsv,qr:aQr,logs:aLogs,users:aUsers}[cur])():`<div class="alert bad" style="margin-top:20px"><b>権限がありません。</b><br>「${esc(s.role)}」はこの画面を開けません。必要な場合はシステム管理者に依頼してください。</div>`;
   return `<div class="atop"><h3 class="rnd">さくら動物病院グループ 管理</h3><span class="pill">${esc(s.role)}</span><span class="mute">${s.clinic==='all'?'全院':CL[s.clinic]}・${esc(s.name)}</span><span style="flex:1"></span><button class="btn sm line" data-a="alogout">ログアウト</button></div>
-  <div class="amain"><nav class="aside">${MENU_ADM.map(([k,l])=>`<button class="${k===cur?'on':''} ${allowed.includes(k)?'':'lock'}" data-adm="${k}">${allowed.includes(k)?'':'🔒︎'}${l}</button>`).join('')}</nav>
+  <div class="amain"><nav class="aside">${MENU_ADM.map(([k,l])=>`<button class="${k===cur?'on':''} ${allowed.includes(k)?'':'lock'}" data-adm="${k}" ${allowed.includes(k)?'':'title="権限がありません"'}>${svg(ADM_IC[k]||'book')}${l}</button>`).join('')}</nav>
   <div class="acont" data-scr="${sid}"><span class="sid">${sid}</span><h3 class="rnd">${title}</h3>${body}</div></div>`;
 }
 const myClinic=()=>{const s=staff();return s.clinic==='all'?'c1':s.clinic};
@@ -747,10 +866,16 @@ function sched(){if(!rq)rq=requestAnimationFrame(()=>{rq=0;render()})}
 function paneBusy(el){const a=document.activeElement;return a&&el.contains(a)&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&!['file','checkbox','date','number'].includes(a.type)}
 function renderPane(el,fn){if(paneBusy(el)){dirty.add(el.id);return}const top=el.querySelector('.abody,.acont')?.scrollTop;el.innerHTML=fn();const b=el.querySelector('.abody,.acont');if(b&&top)b.scrollTop=top;drawBarcodes(el);dirty.delete(el.id)}
 function renderApp(){renderPane($('screen'),appView)}
-function render(){checkIncoming();renderPane($('screen'),appView);renderPane($('adm'),admView);renderPane($('pnl'),pnlView);$('clock').textContent=`日付 ${jd(today())}`;$('sync').textContent='モックデータ'}
+function render(){checkIncoming();renderPane($('screen'),appView);renderPane($('adm'),admView);renderPane($('pnl'),pnlView);$('clock').textContent=`日付 ${jd(today())}`;renderMockUser()}
+function renderMockUser(){const sel=$('mockUser'),ss=$('mockStaff');if(!sel||!ss)return;
+  const h1=L('owners').filter(o=>o.app&&!o.deleted&&o.salt).map(o=>`<option value="o:${o.id}">${esc(o.name)}</option>`).join('')+'<option value="o:">未ログイン</option>';
+  const h2=L('staff').map(t=>`<option value="s:${t.id}">${esc(t.name)}・${esc(t.role)}</option>`).join('')+'<option value="s:">未ログイン</option>';
+  if(sel.dataset.h!==h1){sel.innerHTML=h1;sel.dataset.h=h1}if(ss.dataset.h!==h2){ss.innerHTML=h2;ss.dataset.h=h2}
+  const nt=nextTrigger(),nb=$('mockNext');if(nb){nb.dataset.n=nt?nt.n:1;nb.title=nt?`次の通知日（${jd(add(today(),nt.n))}）まで日付を進める`:'日付を1日進める';nb.setAttribute('aria-label',nb.title)}
+  sel.value='o:'+(sess.owner&&S.owners[sess.owner]?sess.owner:'');ss.value='s:'+(sess.staff&&sess.mfa?sess.staff:'');}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(dirty.size&&!['screen','adm','pnl'].some(id=>dirty.has(id)&&paneBusy($(id))))render()},150));
 
-function route(){const h=(location.hash||'#app').slice(1);const jm=h.match(/^join-(c\d)$/);if(jm&&CL[jm[1]]){UI.pendingJoin=jm[1];try{history.replaceState(null,'','#app')}catch(e){}}const t=['app','admin','panel'].includes(h)?h:'app';document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.dataset.tab===t));$('colApp').classList.toggle('show',t==='app');$('colAdmin').classList.toggle('show',t==='admin');$('colPanel').classList.toggle('show',t==='panel');sched()}
+function route(){const h=(location.hash||'#app').slice(1);const jm=h.match(/^join-(c\d)$/);if(jm&&CL[jm[1]]){UI.pendingJoin=jm[1];try{history.replaceState(null,'','#app')}catch(e){}}const t=['app','admin','panel'].includes(h)?h:'app';document.body.dataset.view=t;document.querySelectorAll('.vsw a').forEach(a=>a.classList.toggle('on',a.dataset.tab===t));$('colApp').classList.toggle('show',t==='app');$('colAdmin').classList.toggle('show',t==='admin');$('colPanel').classList.toggle('show',t==='panel');sched()}
 addEventListener('hashchange',route);
 
 // =====================================================================
@@ -764,6 +889,12 @@ const csvq=a=>a.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(',');
 function icsOf(r){const d=r.date.replace(/-/g,''),t=r.time.replace(':','');const e=(()=>{const[h,m]=r.time.split(':').map(Number);const x=h*60+m+30;return String(Math.floor(x/60)).padStart(2,'0')+String(x%60).padStart(2,'0')})();return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//sakura-vet//mock//JA','BEGIN:VEVENT',`UID:${r.id}@sakura-vet.example`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z`,`DTSTART;TZID=Asia/Tokyo:${d}T${t}00`,`DTEND;TZID=Asia/Tokyo:${d}T${e}00`,`SUMMARY:${CL[r.clinic]} ${r.menu}${r.detail?'（'+r.detail+'）':''}`,`LOCATION:${CL[r.clinic]}`,`DESCRIPTION:${petOf(r.pet)?.name||''} 変更・取消はアプリから`,'BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:予約の2時間前です','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')}
 
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='mockUser'||t.id==='mockStaff'){const [k,v]=t.value.split(':');
+    if(k==='o'){sess.owner=v||null;saveSess();UI.app='home';UI.auth='welcome';UI.rv={};UI.chat=[];UI.push=null;UI.seen=null;UI.sheet='';UI.authErr=null;
+      if(location.hash==='#admin'||location.hash==='#panel')location.hash='#app';render();toast(v?`${S.owners[v]?.name||''} さんとしてアプリにログインしました（モック）`:'アプリからログアウトしました')}
+    else{if(v){const x=S.staff[v];sess.staff=v;sess.mfa=true;UI.otp=null;UI.admErr='';UI.newSecret=null;if(x&&!x.mfa)put('staff',{...x,mfa:x.mfa||'MOCKSECRET'});if(x&&!ROLES[x.role].includes(UI.adm))UI.adm=ROLES[x.role][0]}else{sess.staff=null;sess.mfa=false}
+      saveSess();if(location.hash!=='#admin'&&matchMedia('(max-width:860px)').matches)location.hash='#admin';render();toast(v?`管理Webに ${S.staff[v]?.name||''}（${S.staff[v]?.role||''}）でログインしました（モック）`:'管理Webからログアウトしました')}
+    return}
   if(t.id==='csvF'&&t.files[0])t.files[0].text().then(x=>{FORM.csvT=x;render()});
   if(t.id==='qrFile'&&t.files[0]){const m=$('qrMsg');if(m)m.innerHTML='<div class="alert">読み取り中…</div>';decodeQR(t.files[0]).then(txt=>{const jm=txt&&txt.match(/join-(c\d)/);if(jm&&CL[jm[1]])joinClinic(jm[1]);else if($('qrMsg'))$('qrMsg').innerHTML=`<div class="alert bad">${txt?'さくら動物病院の登録用QRではありません':'QRコードが見つかりませんでした。QR全体が写るように撮り直してください'}</div>`}).catch(()=>{if($('qrMsg'))$('qrMsg').innerHTML='<div class="alert bad">画像を読み取れませんでした</div>'})}
   if(t.id==='admDate'&&t.value){UI.admDate=t.value;UI.visitRes=null;render()}
@@ -817,6 +948,8 @@ document.addEventListener('click',async e=>{
     openNote(){const n=S.notes[id];if(!n)return;UI.push=null;if(!n.read)put('notes',{...n,read:true});if(n.link){UI.rv={...n.link,pet:n.link.pet||petsOf(o.id)[0]?.id,from:true,follow:!!n.link.follow};UI.keepRv=true;goApp('reserve')}else goApp('inbox')},
     readAll(){L('notes').filter(n=>n.owner===o.id&&!n.read).forEach(n=>put('notes',{...n,read:true}))},
     restartApp(){startSplash()},
+    homePet(){UI.homePet=b.dataset.v;renderApp()},
+    heroBook(){UI.rv={menu:'予防',pet:id,detail:b.dataset.v};UI.keepRv=true;goApp('reserve')},
     diaryPet(){UI.diaryPet=b.dataset.v;renderApp()},
     diarySave(){const pid=id;const k=x=>`dy_${pid}_${x}`;const e=L('diary').find(d=>d.pet===pid&&d.date===today());const g=key=>+fv(k(key),e?e[key]:2);if(e)del('diary',e.id);put('diary',{id:uid('dy'),pet:pid,date:today(),appetite:g('appetite'),energy:g('energy'),stool:g('stool'),note:String(fv(k('note'),e?.note||'')).trim()});toast('今日の体調を記録しました')},
     healthBook(){UI.rv={menu:'予防',pet:id,detail:'健康診断'};UI.keepRv=true;goApp('reserve')},

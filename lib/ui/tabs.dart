@@ -27,7 +27,9 @@ class Shell extends StatelessWidget {
     };
     return Scaffold(
       appBar: AppBar(
-        title: Text(st.tab == 2 && st.draft.editId != null ? '予約の変更' : titles[st.tab]),
+        titleSpacing: 0,
+        leading: const Center(child: AppLogo()),
+        title: Text(st.tab == 0 ? 'さくら動物病院' : st.tab == 2 && st.draft.editId != null ? '予約の変更' : titles[st.tab]),
         actions: [IconButton(icon: const Icon(Icons.settings_outlined), onPressed: () => push(context, const SettingsPage()))],
       ),
       body: body,
@@ -56,22 +58,40 @@ class AiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = StoreScope.read(context);
-    return Card(
-      elevation: 0,
-      color: kAi,
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => st.setTab(3),
-        child: const Padding(
-          padding: EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Pill('AI相談', bg: Colors.white, fg: kAiInk),
-            SizedBox(height: 6),
-            Text('予約や予防のこと、AIに聞けます', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-            Text('「来週の土曜に予防の予約を取りたい」など。診断や薬の判断はしません。', style: TextStyle(color: Colors.black54, fontSize: 13)),
-          ]),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(colors: [Color(0xFFF1ECFF), Color(0xFFE7F4FF)]),
+        boxShadow: kShadow,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => st.setTab(3),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    gradient: const LinearGradient(colors: [Color(0xFF7B5CF0), Color(0xFF4B8CF0)])),
+                child: const Icon(Icons.chat_bubble_outline, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('予約や予防のこと、AIに聞けます', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: kInk)),
+                  SizedBox(height: 2),
+                  Text('「来週の土曜に予防の予約を取りたい」など。診断や薬の判断はしません。', style: TextStyle(color: kMute, fontSize: 12)),
+                ]),
+              ),
+              const Icon(Icons.chevron_right, color: kMute),
+            ]),
+          ),
         ),
       ),
     );
@@ -79,78 +99,192 @@ class AiCard extends StatelessWidget {
 }
 
 /// APP-04 ホーム
-class HomeTab extends StatelessWidget {
+class HomeTab extends StatefulWidget {
   const HomeTab({super.key});
+  @override
+  State<HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<HomeTab> {
+  String? sel;
   @override
   Widget build(BuildContext context) {
     currentScreen = 'APP-04 ホーム';
     final st = StoreScope.of(context);
     final o = st.me!;
+    final first = o.name.split(RegExp(r'\s')).first;
+    final greet = Padding(
+      padding: const EdgeInsets.fromLTRB(2, 2, 2, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(jd(st.today), style: const TextStyle(color: kMute, fontSize: 13)),
+        const SizedBox(height: 2),
+        Text('こんにちは、$firstさん', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kInk)),
+      ]),
+    );
     if (o.members.isEmpty) {
       return ListView(padding: const EdgeInsets.all(16), children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(color: kSoft, borderRadius: BorderRadius.circular(18)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('病院とつながりましょう', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 6),
-            const Text('受付で見せてもらうQRコードを読み取ると、診察券がアプリに入り、予防の記録が届くようになります。'),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: kAcc),
-                  onPressed: () => push(context, const QrPage()),
-                  child: const Text('QRコードを読み取る')),
-            ),
-          ]),
-        ),
+        greet,
+        HeroBox(children: [
+          const Text('病院とつながりましょう', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          const Text('受付で見せてもらうQRコードを読み取ると、診察券がアプリに入り、予防の記録が届くようになります。',
+              style: TextStyle(color: Colors.white, height: 1.5)),
+          const SizedBox(height: 14),
+          SizedBox(width: double.infinity, child: heroBtn('QRコードを読み取る', () => push(context, const QrPage()), white: true)),
+        ]),
         const AiCard(),
       ]);
     }
+    final pets = st.myPets;
+    final p = pets.where((x) => x.id == sel).firstOrNull ?? pets.firstOrNull;
     final rs = st.myUpcomingRes();
     final nr = rs.isEmpty ? null : rs.first;
-    final ups = st.upcoming().take(3).toList();
-    final pets = st.myPets;
+    final nx = p == null ? null : st.upcoming().where((r) => r.pet == p.id).firstOrNull;
+    final d = nx == null ? 0 : diffDays(st.today, nx.next);
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const HomeCards(),
-      const HomeMenu(),
-      if (nr != null)
-        Section(border: kAcc, children: [
-          const Pill('次の予約', bg: kAcc, fg: Colors.white),
-          const SizedBox(height: 6),
-          Text('${jd(nr.date)} ${nr.time}　${nr.menu}${nr.detail.isEmpty ? '' : '（${nr.detail}）'}',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          Text('${clinics[nr.clinic]}・${st.petOf(nr.pet)?.name ?? ''}', style: const TextStyle(color: Colors.black54)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            FilledButton.tonal(onPressed: () => st.addToCalendar(nr), child: const Text('カレンダーに追加')),
-            OutlinedButton(onPressed: () => push(context, const MyResPage()), child: const Text('予約の確認・変更')),
+      greet,
+      SizedBox(
+        height: 78,
+        child: ListView(scrollDirection: Axis.horizontal, children: [
+          for (final x in pets)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: GestureDetector(
+                onTap: () => setState(() => sel = x.id),
+                child: Column(children: [
+                  PetAvatar(x, size: 48, ring: x == p ? kPri : Colors.transparent),
+                  const SizedBox(height: 4),
+                  Text(x.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: x == p ? kInk : kMute)),
+                ]),
+              ),
+            ),
+          GestureDetector(
+            onTap: () => push(context, const PetAddPage()),
+            child: Column(children: [
+              Container(
+                width: 58,
+                height: 58,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFFCAD8DB), width: 2)),
+                child: const Icon(Icons.add, color: kMute),
+              ),
+              const SizedBox(height: 4),
+              const Text('追加', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMute)),
+            ]),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 6),
+      if (p != null)
+        HeroBox(children: [
+          Row(children: [
+            PetAvatar(p, size: 56, ring: Colors.white.withValues(alpha: .4)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p.name, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                Text('${p.sp}・${p.breed}・${ageOf(p.birth, st.today)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 14),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(nx == null ? '予防の記録' : '次の予防', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                Text(nx?.type ?? 'まだありません', style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                if (nx != null) Text('予定日 ${jd(nx.next)}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ]),
+            ),
+            if (nx != null)
+              Text.rich(
+                TextSpan(children: [
+                  TextSpan(
+                      text: d < 0 ? '期限切れ' : d == 0 ? '今日' : '$d',
+                      style: TextStyle(fontSize: d <= 0 ? 30 : 44, fontWeight: FontWeight.w800, height: 1)),
+                  if (d > 0) const TextSpan(text: ' 日後', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                ]),
+                style: const TextStyle(color: Colors.white),
+              ),
+          ]),
+          const SizedBox(height: 14),
+          Row(children: [
+            if (nx != null) ...[
+              Expanded(child: heroBtn('予約する', () => st.startPrevention(p, nx.type), white: true)),
+              const SizedBox(width: 8),
+            ],
+            Expanded(child: heroBtn('健康手帳', () => push(context, PetDetailPage(petId: p.id)))),
           ]),
         ]),
-      Section(title: '予防の予定', children: [
-        if (ups.isEmpty) const Text('予定はまだありません（病院で予防を受けると自動で入ります）', style: TextStyle(color: Colors.black54)),
-        for (final r in ups)
-          Builder(builder: (_) {
-            final p = st.petOf(r.pet)!;
-            final d = diffDays(st.today, r.next);
-            return ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Avatar(p.name, pets.indexOf(p), size: 40),
-              title: Text('${p.name}・${r.type}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(jd(r.next)),
-              trailing: Text(d < 0 ? '超過' : d == 0 ? '今日' : 'あと$d日',
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: kAcc)),
-            );
-          }),
-        const SizedBox(height: 6),
-        SizedBox(width: double.infinity, child: FilledButton.tonal(onPressed: () => st.setTab(2), child: const Text('予約する'))),
-      ]),
+      const HomeCards(),
+      if (nr != null) ...[
+        SecHead('次の予約', action: 'すべて見る', onTap: () => push(context, const MyResPage())),
+        Section(children: [
+          Row(children: [
+            Container(
+              width: 58,
+              height: 62,
+              decoration: BoxDecoration(color: const Color(0xFFFDEAE4), borderRadius: BorderRadius.circular(14)),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text('${parseDay(nr.date).month}月', style: const TextStyle(color: kAcc, fontSize: 11, fontWeight: FontWeight.w700)),
+                Text('${parseDay(nr.date).day}', style: const TextStyle(color: kAcc, fontSize: 22, fontWeight: FontWeight.w800, height: 1.1)),
+                Text('${weekdayJa[weekdayOf(nr.date) - 1]}曜', style: const TextStyle(color: kAcc, fontSize: 11, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${nr.time}　${nr.menu}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                Text('${st.petOf(nr.pet)?.name ?? ''}${nr.detail.isEmpty ? '' : '・${nr.detail}'}\n${clinics[nr.clinic]}',
+                    style: const TextStyle(color: kMute, fontSize: 13)),
+              ]),
+            ),
+            IconButton.filledTonal(
+                tooltip: 'カレンダーに追加', onPressed: () => st.addToCalendar(nr), icon: const Icon(Icons.event_available_outlined)),
+          ]),
+        ]),
+      ],
+      const HomeMenu(),
+      const SecHead('AI相談'),
       const AiCard(),
     ]);
   }
 }
+
+/// ホームのヒーローカード（グラデーション）
+class HeroBox extends StatelessWidget {
+  const HeroBox({super.key, required this.children});
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: const LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0E8A9C), kPri, Color(0xFF09505C)]),
+          boxShadow: const [BoxShadow(color: Color(0x660B6E7F), blurRadius: 30, spreadRadius: -18, offset: Offset(0, 16))],
+        ),
+        child: Stack(children: [
+          Positioned(right: -30, top: -30, child: _bubble(150, .08)),
+          Positioned(right: 40, bottom: -60, child: _bubble(120, .06)),
+          Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children)),
+        ]),
+      );
+  static Widget _bubble(double s, double a) => Container(
+      width: s, height: s, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: a)));
+}
+
+Widget heroBtn(String label, VoidCallback onTap, {bool white = false}) => FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: white ? Colors.white : Colors.white.withValues(alpha: .16),
+        foregroundColor: white ? kPri : Colors.white,
+        minimumSize: const Size.fromHeight(46),
+        elevation: 0,
+      ),
+      onPressed: onTap,
+      child: Text(label),
+    );
 
 String ageOf(String birth, String today) {
   final y = diffDays(birth, today) / 365.25;
@@ -177,7 +311,7 @@ class PetsTab extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFD6E1E3))),
             child: ListTile(
               contentPadding: const EdgeInsets.all(12),
-              leading: Avatar(p.name, i),
+              leading: PetAvatar(p),
               title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               subtitle: Text('${p.sp}・${p.breed}・${ageOf(p.birth, st.today)}'
                   '${rs.isEmpty ? '' : '\n次回 ${rs.first.type} ${jd(rs.first.next)}'}'),

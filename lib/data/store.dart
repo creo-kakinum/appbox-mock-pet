@@ -204,6 +204,20 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
+  /// モック専用：上部バーからユーザーを切り替える（null でログアウト状態）
+  List<Owner> get appUsers => s.owners.values.where((o) => o.app && !o.deleted).toList();
+  void mockSwitch(String? ownerId) {
+    s.session = ownerId;
+    push = null;
+    draft = ResDraft();
+    tab = 0;
+    authView = 'welcome';
+    chat.clear();
+    _commit();
+    final o = ownerId == null ? null : s.owners[ownerId];
+    toast(o == null ? 'ログアウト状態にしました（モック）' : '${o.name} さんに切り替えました（モック）');
+  }
+
   void logout() {
     s.session = null;
     push = null;
@@ -854,6 +868,16 @@ class AppStore extends ChangeNotifier {
     return senior
         ? (title: '${p.name}ちゃんはシニア期（${age.floor()}歳）です', body: '7歳を過ぎたら半年に1回の健康診断がおすすめです。血液検査で、見た目ではわからない変化を早めに確認できます。')
         : (title: '${p.name}ちゃんの年1回の健康診断', body: '${age.floor()}歳の今のうちに、年1回の健康診断で元気なときの数値を残しておくと安心です。');
+  }
+
+  /// ホームのヒーローカードから、次の予防の予約画面を開く
+  void startPrevention(Pet p, String type) {
+    draft = ResDraft()
+      ..menu = '予防'
+      ..pet = p.id
+      ..detail = type;
+    tab = 2;
+    notifyListeners();
   }
 
   void startHealthCheck(Pet p) {
