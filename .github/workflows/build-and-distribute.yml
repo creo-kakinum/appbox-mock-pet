@@ -50,9 +50,13 @@ jobs:
 
       - run: flutter pub get
 
-      - name: 静的解析（警告は止めない）
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-        continue-on-error: true
+      - name: 静的解析（エラーはGitHubの注釈に表示）
+        run: |
+          dart analyze --format=machine > analyze.txt 2>&1 || true
+          grep '^ERROR|' analyze.txt | while IFS='|' read -r sev typ code file line col len msg; do
+            echo "::error file=${file#$GITHUB_WORKSPACE/},line=$line,col=$col::$msg"
+          done
+          if grep -q '^ERROR|' analyze.txt; then exit 1; fi
 
       - name: 単体テスト（受け入れ条件の一部）
         run: flutter test
