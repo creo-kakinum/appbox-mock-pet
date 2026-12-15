@@ -2,7 +2,12 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ef6a4c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="さくら動物病院">
 <title>動物病院向け会員アプリ モック</title>
 <meta name="claude:search" content="動物病院向け会員アプリの動作モック。飼い主向けスマホアプリ（会員登録・診察券・ペット健康手帳・予防リマインド・予約・キャンセル待ち・お知らせ・AI相談）と、病院と本部向けの管理Web（多要素認証・権限・予約と来院・飼い主検索・予約枠・予防周期・通知テンプレートのAI下書きと承認・来院率レポートのAI要約・複数院管理・カルテCSV取り込み・操作ログ）、日付の経過や外部連携を起こすシナリオ操作パネルが、共有データで連動するプロトタイプ。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,7 +51,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 .col h2{font-size:15px;margin:0 0 8px;color:var(--mute);font-weight:700}
 @media(max-width:1300px){.wrap{grid-template-columns:400px minmax(0,1fr)}#colPanel{grid-column:1/-1}}
 @media(max-width:1100px){.mockbar .long{display:none}}
-@media(max-width:860px){.vsw{display:flex}.mockbar .wide,.usw em{display:none}.mockbar{padding:0 8px!important;gap:6px!important}.usw select{max-width:112px}body[data-view=admin] .usw.o,body:not([data-view=admin]) .usw.s,#mockRestart{display:none}.usw{flex:0 1 auto;min-width:0}.usw select{max-width:none;width:100%;min-width:0}.vsw a{padding:5px 7px}.wrap{display:block;padding:0}.col{display:none}.col.show{display:block}.col h2{display:none}#colPanel,#colAdmin{padding:12px}.fbbtn{bottom:78px!important;right:10px!important;min-height:38px!important;font-size:13px}}
+@media(max-width:860px){.vsw{display:flex}.mockbar .wide,.usw em{display:none}.mockbar{padding:0 8px!important;gap:6px!important}.usw select{max-width:112px}body[data-view=admin] .usw.o,body:not([data-view=admin]) .usw.s,#mockRestart{display:none}.usw{flex:0 1 auto;min-width:0}.usw select{max-width:none;width:100%;min-width:0}.vsw a{padding:5px 7px}.wrap{display:block;padding:0}.col{display:none}.col.show{display:block}.col>h2{display:none}#colPanel,#colAdmin{padding:12px}.fbbtn{bottom:78px!important;right:10px!important;min-height:38px!important;font-size:13px}}
 </style>
 <div class="mockbar" role="region" aria-label="モック用の操作"><b class="mk" title="検証用のモックです。実在の氏名・電話番号・普段使いのパスワードは入力しないでください。">モック</b><span class="long">実在の個人情報は入力しないでください</span><nav class="vsw" id="tabs" aria-label="表示の切り替え"><a href="#app" data-tab="app">アプリ</a><a href="#admin" data-tab="admin">管理</a><a href="#panel" data-tab="panel">操作</a></nav><span class="sp"></span><label class="usw o" title="スマホアプリのユーザーを切り替える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><em>アプリ</em><select id="mockUser" aria-label="スマホアプリのユーザー切り替え"></select></label><label class="usw s" title="管理Webのユーザーを切り替える"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><em>管理</em><select id="mockStaff" aria-label="管理Webのユーザー切り替え"></select></label><span class="chip wide" id="clock"></span><button class="ib" id="mockNext" data-a="adv" data-n="1" title="次の通知日まで日付を進める" aria-label="次の通知日まで日付を進める"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l7 7-7 7M13 5l7 7-7 7"/></svg></button><button class="ib" id="mockRestart" data-a="restartApp" title="アプリを再起動（スプラッシュから表示）" aria-label="アプリを再起動"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button></div>
 <div class="wrap">
@@ -187,7 +192,7 @@ th{font-size:12px;color:var(--mute);font-weight:700}td.n{text-align:right;font-v
 <section class="col" id="colPanel"><h2>シナリオ操作パネル（モック専用・本番ビルドには含めない）</h2><div class="pnl" id="pnl"></div></section>
 </div>
 <div id="modalRoot"></div>
-<p class="mute" style="text-align:center;padding:8px 16px 70px">病院名・飼い主・ペット・電話番号・数値はすべて架空の模擬データです。</p>
+<p class="mute foot" style="text-align:center;padding:8px 16px 70px">病院名・飼い主・ペット・電話番号・数値はすべて架空の模擬データです。</p>
 
 <style id="design">
 /* ===== デザインシステム（v2）：白いカード＋柔らかい影、角丸、丸ゴシックの見出し ===== */
@@ -284,6 +289,26 @@ tbody tr:hover td{background:light-dark(#fafcfc,#132027)}
 .delay{background:light-dark(#fff6e6,#2e2618)!important}.delay .dic{width:40px;height:40px;border-radius:12px;background:light-dark(#fde7c2,#4a3a1f);color:#b26b00;display:grid;place-items:center;flex:none}
 .bill b{font-size:15px}
 .fs-l .abody{zoom:1.15}.fs-xl .abody{zoom:1.3}
+.petrow{padding:6px 6px 12px;margin:0 -6px}
+/* ===== スマホで開いたときは、ネイティブアプリと同じ見た目にする（枠なし・全画面・下タブ固定・セーフエリア対応） ===== */
+@media(max-width:860px){
+  html,body{overscroll-behavior:none}
+  .mockbar{position:sticky;top:0;z-index:60;padding-top:env(safe-area-inset-top)!important;height:calc(44px + env(safe-area-inset-top));box-sizing:border-box}
+  body[data-view=app]{height:100dvh;overflow:hidden}
+  body[data-view=app] .foot{display:none}
+  body[data-view=app] .wrap{height:calc(100dvh - 44px - env(safe-area-inset-top))}
+  body[data-view=app] #colApp{height:100%;padding:0}
+  .phone{height:calc(100dvh - 44px - env(safe-area-inset-top))!important;width:100%!important;border-radius:0!important;padding:0!important;box-shadow:none!important;background:none!important;margin:0!important}
+  .screen{border-radius:0!important}
+  .sbar{display:none!important}
+  .ahead{position:relative;z-index:2}
+  .abody{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .anav{padding-bottom:calc(4px + env(safe-area-inset-bottom))}
+  .push{top:8px!important}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+  body:not([data-view=app]) .toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+  .mitem,.anav button,.btn{-webkit-tap-highlight-color:transparent}
+}
 .mockbar{background:linear-gradient(90deg,#ef6a4c,#e8603c)}
 .greet .gh,.hc-name,.sec-h{color:inherit}.greet{color:var(--ink)}.sec-h{color:var(--ink)}
 .acont th{white-space:nowrap}.acont td:has(.btn){white-space:nowrap}.acont td .btn+.btn{margin-left:4px}

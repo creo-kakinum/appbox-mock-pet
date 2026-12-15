@@ -118,7 +118,7 @@ class AppFrame extends StatelessWidget {
           child: MediaQuery.removePadding(
             context: context,
             removeTop: isMock,
-            child: Stack(children: [
+            child: PhoneShell(child: Stack(children: [
               RepaintBoundary(key: shotKey, child: child),
               if (n != null)
                 Positioned(
@@ -157,7 +157,7 @@ class AppFrame extends StatelessWidget {
                     ),
                   ),
                 ),
-            ]),
+            ])),
           ),
         ),
       ]),
@@ -312,6 +312,44 @@ class MockBar extends StatelessWidget {
               ib(Icons.tune_rounded, 'シナリオ操作パネル',
                   () => navKey.currentState?.push(MaterialPageRoute(builder: (_) => const ScenarioPanelPage()))),
             ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// PCなど広い画面ではスマホの枠に入れて中央に表示し、スマホではそのまま全画面（ネイティブアプリと同じ見た目）
+class PhoneShell extends StatelessWidget {
+  const PhoneShell({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    if (mq.size.width < 900) return child;
+    return ColoredBox(
+      color: const Color(0xFFE3ECEE),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: Container(
+            width: 414,
+            height: 846,
+            margin: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0C1416),
+              borderRadius: BorderRadius.circular(46),
+              boxShadow: const [BoxShadow(color: Color(0x55002832), blurRadius: 60, spreadRadius: -30, offset: Offset(0, 30))],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(34),
+              child: MediaQuery(
+                data: mq.copyWith(size: const Size(390, 822), padding: EdgeInsets.zero, viewPadding: EdgeInsets.zero, viewInsets: EdgeInsets.zero),
+                child: child,
+              ),
+            ),
           ),
         ),
       ),
